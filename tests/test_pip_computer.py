@@ -279,7 +279,14 @@ class PipComputerTests(unittest.TestCase):
         self.assertEqual(self.received, [])
         self.assertFalse(pip_computer.HOSTS[(pip["id"], 1)].browser.held)
         # Back on the page that made it, not Chrome's "This page has been blocked" (three-asks test, 2026-10-20).
-        where = json.loads(pip_computer.HOSTS[(pip["id"], 1)].browser.evaluate_json("JSON.stringify(location.href)"))
+        # (On a slow machine the way back is still loading when this first asks: it asks again until the page answers.)
+        browser, where, deadline = pip_computer.HOSTS[(pip["id"], 1)].browser, None, time.monotonic() + 60
+        while where is None:
+            try:
+                where = json.loads(browser.evaluate_json("JSON.stringify(location.href)", timeout=10))
+            except (TimeoutError, box.BrowserError):
+                if time.monotonic() > deadline:
+                    raise
         self.assertFalse(where.startswith("chrome-error:"), where)
         self.run_worker(pip)                           # a second hold, then the kill switch
         pending = [a for a in pip_computer.list_actions(self.registry, pip["id"]) if a["status"] == "pending"]

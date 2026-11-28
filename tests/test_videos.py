@@ -582,6 +582,8 @@ class Charges(VideoCase):
 
     def test_a_stop_before_it_started_frees_its_room(self):
         self.capped()
+        # (Held queued: on a slow machine the next poll said "running" between seeing it queued and the Stop.)
+        self.fake.queued_polls = 10_000
         job_id = self.begun("queued")
         stopped = self.jobs.stop(self.config, job_id)
         self.assertIn("nothing was charged", stopped["charged"])

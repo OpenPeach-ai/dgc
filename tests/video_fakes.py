@@ -41,6 +41,7 @@ class FakeVideos:
     def __init__(self, steps: int = 3):
         self.mode: dict[str, str] = {}
         self.steps = steps
+        self.queued_polls = 1      # how many polls say "queued" before "running" (a test that stops it queued holds it there)
         self.requests: list[dict] = []
         self.jobs: dict[str, dict] = {}
         self.video = mp4()
@@ -105,7 +106,7 @@ class FakeVideos:
             job["polls"] += 1
             if job["polls"] >= self.steps:
                 return "done"
-            return "queued" if job["polls"] == 1 else "running"
+            return "queued" if job["polls"] <= self.queued_polls else "running"
 
     def _route(self, h, method, body):
         parts = urlsplit(h.path)
