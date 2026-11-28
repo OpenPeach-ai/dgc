@@ -54,8 +54,22 @@ test("DGC starts in the distro through wsl.exe, in the Windows folder, with no s
   assert.equal(spec.command, "C:\\Windows\\System32\\wsl.exe");
   assert.deepEqual(spec.args, ["-d", "DGC", "--cd", "C:\\Users\\Me\\proj; rm -rf /", "--exec", "/home/dgc/.local/bin/dgc", "serve"]);
   assert.equal(spec.env.WSL_UTF8, "1");
-  assert.equal(spec.env.WSLENV, "MYVAR/p:DGC_SKIP_EXTENSION/u:DGC_EDITOR_SESSION/u", "the editor marker reaches WSL");
-  assert.equal(host.launch("DGC", undefined, ["serve"], { SystemRoot: "C:\\Windows" }).env.WSLENV, "");
+  const zone = host.editorZone(), tz = zone ? ":TZ/u" : "";
+  assert.equal(spec.env.WSLENV, `MYVAR/p:DGC_SKIP_EXTENSION/u:DGC_EDITOR_SESSION/u${tz}`, "the editor marker reaches WSL");
+  assert.equal(host.launch("DGC", undefined, ["serve"], { SystemRoot: "C:\\Windows" }).env.WSLENV, tz.slice(1));
+  // The editor's time zone goes with it (the distro runs systemd and kept UTC: a session's age read 5½ hours old in
+  // India, 28 Nov); a TZ the user set is theirs.
+  assert.ok(zone, "this machine names its time zone");
+  assert.equal(spec.env.TZ, zone);
+  assert.equal(host.launch("DGC", undefined, ["serve"], { SystemRoot: "C:\\Windows", TZ: "Europe/Lisbon" }).env.TZ, "Europe/Lisbon");
+  const realIntl = Intl.DateTimeFormat;
+  try {
+    for (const bad of ["", "../../etc/passwd", "Asia/Kolkata; rm", ":/etc/localtime"]) {
+      Intl.DateTimeFormat = () => ({ resolvedOptions: () => ({ timeZone: bad }) });
+      assert.equal(host.editorZone(), "", `no zone passed for ${JSON.stringify(bad)}`);
+      assert.equal(host.launch("DGC", undefined, ["serve"], { SystemRoot: "C:\\Windows" }).env.TZ, undefined);
+    }
+  } finally { Intl.DateTimeFormat = realIntl; }
   assert.equal(host.distroName("My Distro; x"), "DGC", "an unsafe name falls back");
   assert.equal(host.distroName("DGC-test.2"), "DGC-test.2");
 });

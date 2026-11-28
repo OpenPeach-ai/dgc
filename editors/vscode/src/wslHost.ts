@@ -16,7 +16,17 @@ export const LAUNCHER = `/home/${LINUX_USER}/.local/bin/dgc`;
 export const BASE_IMAGE = "Ubuntu-24.04";
 /** Variables the extension sets that DGC must see inside the distro (WSLENV: /u = from Windows to Linux only). */
 // DGC_ATTACH_SESSION / DGC_ATTACH: a window reopening a session that kept running (dgc/serve_relay.py).
-const PASSED = ["DGC_SKIP_EXTENSION", "DGC_INSTALL_VERSION", "DGC_BASE_URL", "DGC_ATTACH_SESSION", "DGC_ATTACH", "DGC_EDITOR_SESSION", "DGC_EDITOR_WINDOW"];
+// TZ: the editor's own time zone. The distro runs systemd, under which WSL doesn't give it Windows' zone, so it kept UTC
+// and every time DGC wrote as local ("2026-11-28 20:38", a session's age) read 5½ hours old in India (28 Nov, Windows 11).
+const PASSED = ["DGC_SKIP_EXTENSION", "DGC_INSTALL_VERSION", "DGC_BASE_URL", "DGC_ATTACH_SESSION", "DGC_ATTACH", "DGC_EDITOR_SESSION", "DGC_EDITOR_WINDOW", "TZ"];
+
+/** The editor's time zone as the distro's tz database names it ("Asia/Kolkata"), or "" when it can't say one. */
+export function editorZone(): string {
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    return /^[A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+){0,2}$/u.test(zone) ? zone : "";
+  } catch { return ""; }
+}
 
 export function wslExe(env: NodeJS.ProcessEnv = process.env): string {
   return join(env.SystemRoot || env.windir || "C:\\Windows", "System32", "wsl.exe");
@@ -43,6 +53,7 @@ export type Launch = { command: string; args: string[]; cwd: string | undefined;
  *  No shell: --exec runs DGC's launcher with exactly these arguments, so nothing in a path or argument is parsed. */
 export function launch(distro: string, cwd: string | undefined, args: string[], env: NodeJS.ProcessEnv = process.env): Launch {
   const merged: NodeJS.ProcessEnv = { ...env, WSL_UTF8: "1" };
+  if (!merged.TZ) { const zone = editorZone(); if (zone) { merged.TZ = zone; } }     // (a TZ the user set is theirs)
   merged.WSLENV = wslenv(env.WSLENV, merged);
   return {
     command: wslExe(env),
