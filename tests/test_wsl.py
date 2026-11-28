@@ -808,3 +808,39 @@ class NativeWindowsBrowserTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TimeZoneTests(unittest.TestCase):
+    """The editor's zone reaches the distro by ICU's name; an old one Ubuntu 24.04 keeps only in tzdata-legacy is set to
+    the name the system has (28 Nov, Windows 11: Asia/Calcutta kept the distro on UTC, a new session read 5 hours old)."""
+
+    def setUp(self):
+        import tempfile
+        self.zones = Path(tempfile.mkdtemp())
+        (self.zones / "Asia").mkdir()
+        (self.zones / "Asia" / "Kolkata").write_bytes(b"TZif")
+        (self.zones / "tzdata.zi").write_text("# version 2026f\nZ Asia/Kolkata 5:53:28 - LMT 1854\nL Asia/Kolkata Asia/Calcutta\nL Asia/Ho_Chi_Minh Asia/Saigon\n")
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.zones, ignore_errors=True)
+
+    def test_an_old_name_becomes_the_one_the_system_has(self):
+        env = {"TZ": "Asia/Calcutta"}
+        self.assertEqual(wsl.settle_time_zone(env, self.zones), "Asia/Kolkata")
+        self.assertEqual(env["TZ"], "Asia/Kolkata")
+
+    def test_a_name_the_system_has_a_posix_rule_or_nothing_is_left_alone(self):
+        for tz in ("Asia/Kolkata", "IST-5:30", ":/etc/localtime", ""):
+            env = {"TZ": tz} if tz else {}
+            self.assertEqual(wsl.settle_time_zone(env, self.zones), tz, tz)
+            self.assertEqual(env.get("TZ", ""), tz)
+
+    def test_a_link_to_a_zone_the_system_lacks_or_no_link_changes_nothing(self):
+        for tz in ("Asia/Saigon", "Mars/Olympus"):
+            env = {"TZ": tz}
+            self.assertEqual(wsl.settle_time_zone(env, self.zones), tz)
+            self.assertEqual(env["TZ"], tz)
+        env = {"TZ": "Asia/Calcutta"}
+        self.assertEqual(wsl.settle_time_zone(env, self.zones / "missing"), "Asia/Calcutta", "no tz database: as it was")
+

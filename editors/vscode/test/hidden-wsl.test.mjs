@@ -176,6 +176,18 @@ test("events: the distro's paths the editor opens or shows become Windows paths,
   const photo = b.toEditor({ type: "pips_result", command: "get_pip_message_image", request_id: "r", ok: true,
     result: { path: "/home/dgc/.dgc/pips/chat_images/pip_a/f.jpg", mime: "image/jpeg", bytes: 9 } });
   assert.equal(photo.result.path, "\\\\wsl.localhost\\DGC\\home\\dgc\\.dgc\\pips\\chat_images\\pip_a\\f.jpg", "a Pip chat's kept photo");
+  // The Project Folder dropdown: its folders and every project's sessions show and open as Windows folders, and a
+  // folder chosen there (or added, or given to a Pip) reaches the distro as its own (29 Nov, a real Windows 11).
+  const folders = b.toEditor({ type: "pips_result", command: "list_project_folders", request_id: "r", ok: true,
+    result: { folders: [{ folder: "/mnt/c/Users/Me/proj", name: "proj", here: true }, { folder: "/home/dgc/work/x", name: "x" }] } });
+  assert.deepEqual(folders.result.folders.map((f) => f.folder), ["C:\\Users\\Me\\proj", "\\\\wsl.localhost\\DGC\\home\\dgc\\work\\x"]);
+  const listed = b.toEditor({ type: "sessions", items: [{ path: "/home/dgc/.dgc/sessions/mnt-c-users-me-proj/s.json", project: "/mnt/c/Users/Me/proj", project_name: "proj" }] });
+  assert.equal(listed.items[0].project, "C:\\Users\\Me\\proj");
+  assert.equal(listed.items[0].path, "/home/dgc/.dgc/sessions/mnt-c-users-me-proj/s.json", "a session's file is DGC's own name for it");
+  assert.equal(b.toBackend({ type: "list_sessions", scope: "all", folder: folders.result.folders[0].folder }).folder, "/mnt/c/Users/Me/proj", "round trip");
+  for (const type of ["add_project_folder", "give_pip_folder"]) {
+    assert.equal(b.toBackend({ type: "pips_control", request: { type, folder: "C:\\Users\\Me\\proj", pip_id: "pip_a" } }).request.folder, "/mnt/c/Users/Me/proj", type);
+  }
   const file = { type: "pips_result", command: "read_pip_computer_file", request_id: "r", ok: true, result: { path: "/home/pip/notes.txt" } };
   assert.deepEqual(b.toEditor(structuredClone(file)), file, "a path inside a Pip's computer stays its own");
   const tool = { type: "tool_call", name: "read_file", args: { path: "/mnt/c/proj/a.py" }, summary: "a.py" };

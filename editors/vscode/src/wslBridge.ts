@@ -53,6 +53,10 @@ const TO_BACKEND: Record<string, Fix> = {
   chatdgc_library_file: (c, to) => field(c, "path", to),
   // The folder a chat reads, as VS Code's picker chose it ("" takes it away, and stays "").
   chatdgc_set_folder: (c, to) => field(c, "folder", to),
+  // The Project Folder dropdown (0.52): one folder's sessions; a folder the picker added, or one given to a Pip.
+  // (Untranslated, on a real Windows 11 the list showed /mnt/c/... and a picked C:\ folder reached Linux as it was.)
+  list_sessions: (c, to) => field(c, "folder", to),
+  pips_control: (c, to) => { if (c.request?.type === "add_project_folder" || c.request?.type === "give_pip_folder") { field(c.request, "folder", to); } },
 };
 
 /** Events: fields that hold a path in the distro the extension opens, writes, shows or sends back. */
@@ -68,7 +72,13 @@ const TO_EDITOR: Record<string, Fix> = {
   image: (e, to) => field(e, "path", to),
   // A Pip chat's kept photo, read by the host itself (get_pip_message_image as_file, Pips API 52).
   // (And a file in a Pip's chat, which the host opens, saves or hands to a player: get_pip_message_file, API 101.)
-  pips_result: (e, to) => { if (e.command === "get_pip_message_image" || e.command === "get_pip_message_file") { field(e.result, "path", to); } },
+  pips_result: (e, to) => {
+    if (e.command === "get_pip_message_image" || e.command === "get_pip_message_file") { field(e.result, "path", to); }
+    // The Project Folder dropdown's folders, which the editor shows, compares with its own and sends back.
+    if (e.command === "list_project_folders") { each(e.result?.folders, (f) => field(f, "folder", to)); }
+  },
+  // Every project's sessions (scope all): each one's folder, shown, filtered on and opened in a window.
+  sessions: (e, to) => each(e.items, (i) => field(i, "project", to)),
   plugin_operation: (e, to) => field(e, "path", to),
   skill_package: (e, to) => field(e, "path", to),
   plugin_catalog: (e, to) => each(e.items, (i) => field(i, "logo_file", to)),

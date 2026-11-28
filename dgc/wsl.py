@@ -41,6 +41,35 @@ COMMAND_TIMEOUT = 15.0
 DISTRO_NAME = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 
+ZONEINFO = Path("/usr/share/zoneinfo")
+_ZONE_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_+-]*(?:/[A-Za-z0-9_+-]+){0,2}$")
+
+
+def settle_time_zone(environ=None, zoneinfo: Path = ZONEINFO) -> str:
+    """TZ as this system's tz database names it. The editor on Windows passes its own zone into the distro
+    (src/wslHost.ts) by ICU's name, which keeps some old ones ("Asia/Calcutta", "Asia/Saigon"); Ubuntu 24.04 moved
+    those to tzdata-legacy, so the distro had no such zone, kept UTC, and a session written at 02:30 in India read
+    "20:30" and 5 hours old (28 Nov, Windows 11). An old name the database still links to its current one (tzdata.zi's
+    "L <current> <old>" lines) is set to that one. Returns the zone in effect ("" when TZ isn't set)."""
+    env = os.environ if environ is None else environ
+    name = (env.get("TZ") or "").strip()
+    if not name or not _ZONE_NAME.match(name) or (zoneinfo / name).is_file():
+        return name
+    try:
+        with open(zoneinfo / "tzdata.zi", encoding="utf-8", errors="replace") as links:
+            for line in links:
+                parts = line.split()
+                if len(parts) == 3 and parts[0] == "L" and parts[2] == name and (zoneinfo / parts[1]).is_file():
+                    env["TZ"] = parts[1]
+                    if environ is None:
+                        import time
+                        time.tzset()
+                    return parts[1]
+    except OSError:
+        pass
+    return name
+
+
 # ---------------------------------------------------------------- is this WSL, and which
 
 def version() -> int:

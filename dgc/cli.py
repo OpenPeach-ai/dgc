@@ -3172,6 +3172,9 @@ def main(argv: list[str] | None = None) -> int | None:
     # retention never deletes the tree under a running process (no-op for any other install).
     from .install_layout import hold_runtime_lock
     hold_runtime_lock()
+    # The editor's time zone by a name this system knows (an old ICU name from Windows, under WSL: dgc/wsl.py).
+    from .wsl import settle_time_zone
+    settle_time_zone()
     if raw_argv and raw_argv[0] in SUBCOMMAND_USAGE:
         # Every subcommand honours the universal help reflex BEFORE anything can run. Six of
         # eleven used to execute instead — `dgc update --help` piped a remote installer into bash.
