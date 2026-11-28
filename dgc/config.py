@@ -1427,6 +1427,23 @@ def _account_home() -> Path | None:
         return None
 
 
+def _windows_account_dgc(folder: Path) -> bool:
+    """Under WSL, whether `folder` is a Windows account's home (/mnt/c/Users/<name>), whose .dgc is the Windows side's
+    own DGC folder (the extension keeps its locks, peers and logs there until DGC is set up in its distro), never a
+    project's. Counted as one, every folder under the Windows home that isn't in Git widened to the whole home: a
+    Work session started in C:\\Users\\dgc\\proj worked in C:\\Users\\dgc (28 Nov, on a real Windows 11)."""
+    users, drive = folder.parent, folder.parent.parent
+    if users.name.lower() != "users" or len(drive.name) != 1 or not drive.name.isalpha():
+        return False
+    from . import wsl
+    if not wsl.version():
+        return False
+    try:
+        return drive.parent.resolve() == wsl.drive_root().resolve()
+    except OSError:
+        return False
+
+
 def find_project_root(start: Path | None = None) -> Path:
     """Walk up from `start` looking for a project marker (.git, DGC.md, .dgc).
 
@@ -1459,8 +1476,9 @@ def find_project_root(start: Path | None = None) -> Path:
         dgc_dir = d / ".dgc"
         # a project's own .dgc counts, but NOT the global ~/.dgc config dir — otherwise every
         # folder under $HOME resolves its project root all the way up to $HOME.
+        # (Nor, under WSL, the Windows account's own .dgc: C:\Users\<name>\.dgc is the extension's, not a project's.)
         if (d / ".git").exists() or (d / "DGC.md").exists() or \
-           (dgc_dir.is_dir() and dgc_dir.resolve() not in global_dgc_dirs):
+           (dgc_dir.is_dir() and dgc_dir.resolve() not in global_dgc_dirs and not _windows_account_dgc(d)):
             return d
     return p
 

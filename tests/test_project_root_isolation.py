@@ -60,6 +60,24 @@ class ProjectRootIsolationTests(unittest.TestCase):
         with patch.dict(os.environ,{'DGC_SDK_ISOLATED':'1'}):
             self.assertEqual(config.find_project_root(child),child)
 
+    def test_under_wsl_the_windows_accounts_own_dgc_is_no_marker(self):
+        # C:\Users\dgc\.dgc (the extension's locks, peers and logs before DGC is set up in its distro) seen from
+        # the distro as /mnt/c/Users/dgc/.dgc: a session in C:\Users\dgc\proj worked in the whole Windows home (28 Nov).
+        mnt=self.root/'mnt';windows_home=mnt/'c'/'Users'/'dgc';(windows_home/'.dgc'/'peers').mkdir(parents=True)
+        project=windows_home/'proj';(project/'src').mkdir(parents=True)
+        from dgc import wsl
+        with patch.object(wsl,'version',return_value=2),patch.object(wsl,'drive_root',return_value=mnt):
+            self.assertEqual(config.find_project_root(project/'src'),project/'src')
+            self.assertEqual(config.find_project_root(project),project)
+            (project/'.dgc').mkdir()                      # a project's own .dgc still counts
+            self.assertEqual(config.find_project_root(project/'src'),project)
+            (project/'.dgc').rmdir()
+            (windows_home/'.git').mkdir()                 # and a Windows home in Git is that project, as anywhere
+            self.assertEqual(config.find_project_root(project/'src'),windows_home)
+            (windows_home/'.git').rmdir()
+        with patch.object(wsl,'version',return_value=0):  # not WSL: a folder named Users is any folder
+            self.assertEqual(config.find_project_root(project/'src'),windows_home)
+
     def test_home_can_still_be_an_explicit_git_project(self):
         (self.home/'.git').mkdir()
         self.assertEqual(config.find_project_root(self.root),self.home)
