@@ -62,7 +62,9 @@ export function check(assert, found, { where, sizes = ["h", "hSm"], oneFilled = 
   const small = (b) => Math.round(b.height) === tokens.hSm, fixed = boxed.filter((b) => !(free && free.test(b.cls)));
   // (A square button at the shared height is the icon form: New Pip's plus in a narrow side bar, 24 Nov.)
   const square = (b) => Math.abs(b.width - b.height) <= 1;
-  const odd = fixed.filter((b) => !square(b) && ![small(b) ? tokens.wSm : tokens.w, tokens.wWide].includes(Math.round(b.width)));
+  // (Words that fit not even the wide size grow the button to them, up to its row: src/buttonFit.js's .fit, 28 Nov.)
+  const grown = (b) => /(?:^|\s)fit(?:\s|$)/.test(b.cls || "") && b.width >= tokens.wWide - 0.5;
+  const odd = fixed.filter((b) => !square(b) && !grown(b) && ![small(b) ? tokens.wSm : tokens.w, tokens.wWide].includes(Math.round(b.width)));
   const shared = new Map(); for (const b of odd) shared.set(b.card + "@" + b.top, [...(shared.get(b.card + "@" + b.top) || []), b]);
   // (Since 15 Nov a button in a shared row is never narrower than its own words (finding 45: "Allow…", "Not n…"): the
   // one whose words need a little more than an equal share has it, and the others share the rest, all words whole.)
@@ -72,7 +74,10 @@ export function check(assert, found, { where, sizes = ["h", "hSm"], oneFilled = 
   assert.deepEqual(boxed.filter((b) => (b.cut && !b.titled) || b.lines > 1).map((b) => b.word), [], `${where}: no label is cut (but a name too long for the box, which its title says whole) or wrapped`);
   // Columns line up on both edges: buttons one over another in a card share their left and right.
   const cols = new Map(); for (const b of fixed) cols.set(b.card, [...(cols.get(b.card) || []), b]);
-  const crooked = [...cols.entries()].filter(([card, list]) => card && list.length > 1 && new Set(list.map((b) => b.top)).size === list.length && (new Set(list.map((b) => b.left)).size > 1 || new Set(list.map((b) => b.right)).size > 1)).map(([card]) => card);
+  // (A column with a button grown to its words lines up on one edge: the grown one reaches further at the other.)
+  const crooked = [...cols.entries()].filter(([card, list]) => card && list.length > 1 && new Set(list.map((b) => b.top)).size === list.length && (list.some(grown)
+    ? new Set(list.map((b) => b.left)).size > 1 && new Set(list.map((b) => b.right)).size > 1
+    : new Set(list.map((b) => b.left)).size > 1 || new Set(list.map((b) => b.right)).size > 1)).map(([card]) => card);
   assert.deepEqual(crooked, [], `${where}: a column of buttons lines up on both edges`);
   if (oneFilled) { const by = new Map(); for (const b of buttons) if (b.kind === "filled") by.set(b.card, [...(by.get(b.card) || []), b.word]);
     assert.deepEqual([...by].filter(([, words]) => words.length > 1).map(([card, words]) => `${card}: ${words.join(" + ")}`), [], `${where}: one filled button a card or view`); }

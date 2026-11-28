@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { build } from "esbuild";
 import { probe, answers, check } from "./support/buttons-probe.mjs";
+import { PINNED_FONT } from "./support/font.mjs";
 
 let chromium;
 try { ({ chromium } = await import("@playwright/test")); } catch { chromium = null; }
@@ -51,7 +52,7 @@ async function open(theme, width) {
 }
 
 for (const theme of ["dark", "light"]) for (const width of [300, 700, 1000]) {
-  test(`${theme} ${width}px: Settings' buttons are the shared one; a long action is the one wide size; words that fit neither end in an ellipsis with a title`, async (t) => {
+  test(`${theme} ${width}px: Settings' buttons are the shared one; a long action is the one wide size; words that fit neither grow it, up to its row, past which they end in an ellipsis with a title`, async (t) => {
     if (skipOrFail(t)) return;
     const p = await open(theme, width);
     try {
@@ -59,11 +60,17 @@ for (const theme of ["dark", "light"]) for (const width of [300, 700, 1000]) {
       if (process.env.SHOTS && width !== 1000) await p.screenshot({ path: `${process.env.SHOTS}/settings-${theme}-${width}.png` });   // SHOTS=<folder> saves what was painted
       check(assert, found, { where: `${theme} ${width}`, min: 16, free: /\blink\b/ });
       const by = Object.fromEntries(found.buttons.map((b) => [b.word, b]));
-      assert.deepEqual(["Save provider", "Cancel", "Remove", "Save all", "Undo", "Get a key"].map((w) => [by[w].kind, by[w].width, Math.round(by[w].height)]),
-        [["filled", 104, 28], ["outline", 104, 28], ["outline", 104, 28], ["filled", 104, 28], ["outline", 104, 28], ["outline", 104, 28]], "short or shorter, one box");
+      const short = ["Save provider", "Cancel", "Remove", "Save all", "Undo", "Get a key"];
+      // (In the pinned font each fits the box; in a wider one, "Save provider" may take the wide size: whole, either way.)
+      assert.deepEqual(short.map((w) => [by[w].kind, PINNED_FONT ? by[w].width : by[w].width === 152 ? 104 : by[w].width, Math.round(by[w].height), by[w].cut]),
+        [["filled", 104, 28, false], ["outline", 104, 28, false], ["outline", 104, 28, false], ["filled", 104, 28, false], ["outline", 104, 28, false], ["outline", 104, 28, false]], "short or shorter, one box");
       assert.deepEqual(["Look on my network", "Install and sign in"].map((w) => [by[w].width, by[w].cut]), [[152, false], [152, false]], "a long action: the one wide size, whole");
       const long = by["Manage apps in Composio and elsewhere"];
-      assert.deepEqual([long.width, long.cut, long.titled, Math.round(long.height)], [152, true, true, 28], "words that fit neither: the wide size, an ellipsis, and a title that says them whole");
+      // (Words that fit not even the wide size grow the button to them, up to its row (.fit, 28 Nov: a Mac's own font cut
+      // "Forget saved sign-in…"); only past its row do they end in an ellipsis, with a title that says them whole.)
+      assert.ok(long.width > 152 && Math.round(long.height) === 28, `words that fit neither: grown past the wide size, one line (${long.width})`);
+      if (long.cut) assert.equal(long.titled, true, "an ellipsis only past its row, and then a title that says them whole");
+      if (width >= 700) assert.equal(long.cut, false, "with the room, whole");
       assert.deepEqual([by["Turn on"].kind, by["Turn on"].width, Math.round(by["Turn on"].height), by["Learn more"].kind], ["filled", 76, 22, "link"], "a mod's own buttons are the small size; .link is a link");
       assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     } finally { await p.close(); }
