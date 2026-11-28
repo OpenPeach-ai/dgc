@@ -3408,10 +3408,13 @@ async function switchPip(id){
   }catch(error){if(epoch===S.epoch){S.error=errorText(error);void refresh();}}   // (refused: the list is read again, so the next try carries what DGC holds now)
   finally{pipSwitching.delete(id);if(epoch===S.epoch){render();$(`pip-switch-${id}`)?.focus?.({preventScroll:true});}}
 }
+// What the dock keeps of a Pip, carried on its pin (the row may be drawn from a list other than S.jobs: All Pips' project
+// Pips, 29 Nov: their pin did nothing).
+function pinItem(p){return {kind:'pip',id:p.id,title:p.name,scope:personalPip(p)?'':'project',look:{body:profile(p.profile).body||p.pip_type,ws:p.workspace_id||''}};}
 function jobPin(p){
   if(!dockKnown||remoteHost||p.status==='archived')return '';
   const on=dockPins.has(`pip:${p.id}`),label=on?'Unpin from the dock':'Pin to the dock';
-  return `<button type="button" class="dgc-pin job-pin" data-pin-pip="${esc(p.id)}" aria-pressed="${on}" title="${label}" aria-label="${label}: ${esc(p.name)}"><svg viewBox="0 0 16 16" fill="${on?'currentColor':'none'}" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="${PIN_PATH}"/></svg></button>`;
+  return `<button type="button" class="dgc-pin job-pin" data-pin-pip="${esc(p.id)}" data-pin-item="${esc(JSON.stringify(pinItem(p)))}" aria-pressed="${on}" title="${label}" aria-label="${label}: ${esc(p.name)}"><svg viewBox="0 0 16 16" fill="${on?'currentColor':'none'}" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="${PIN_PATH}"/></svg></button>`;
 }
 function jobMarkup(p){return `<div class="job-slot">${jobRow(p)}${jobPin(p)}</div>`;}
 function jobRow(p) {
@@ -5089,7 +5092,7 @@ function jobMore(p,pin,tab){
   const open=rowMenuFor===p.id,pinned=dockPins.has(`pip:${p.id}`);
   // (Each row wears Work's row menu's glyph for the same action: one action, one icon, the rule of 16 Nov.)
   const glyph=(a)=>window.DgcIcons?.html(a,{size:15})||'';     // (a menu row's glyph is 15 px, as on Work's)
-  const rows=[...(tab?[{id:'open',label:'Open in editor',svg:glyph('open-in-editor'),attrs:`data-open-pip-chat="${esc(p.id)}"`}]:[]),...(pin?[{id:'pin',label:pinned?'Unpin from the dock':'Pin to the dock',svg:glyph(pinned?'unpin':'pin'),attrs:`data-pin-pip="${esc(p.id)}"`}]:[])];
+  const rows=[...(tab?[{id:'open',label:'Open in editor',svg:glyph('open-in-editor'),attrs:`data-open-pip-chat="${esc(p.id)}"`}]:[]),...(pin?[{id:'pin',label:pinned?'Unpin from the dock':'Pin to the dock',svg:glyph(pinned?'unpin':'pin'),attrs:`data-pin-pip="${esc(p.id)}" data-pin-item="${esc(JSON.stringify(pinItem(p)))}"`}]:[])];
   return `<button type="button" class="dgc-pin job-more" data-pip-more="${esc(p.id)}" aria-haspopup="menu" aria-expanded="${open}" title="More" aria-label="More for ${esc(p.name)}">${window.DgcIcons.html('more')}</button>`
     +(open?`<div class="pip-row-menu dgc-menu" id="pip-row-menu" role="menu" aria-label="More for ${esc(p.name)}">${globalThis.DgcMenu?.html([{rows}],{data:'pip-row-act'})||''}</div>`:'');
 }
@@ -7993,8 +7996,10 @@ document.addEventListener('click',event=>{
   }
   const pinned=event.target.closest?.('[data-pin-pip]');
   if(pinned){
-   const p=(S.jobs||[]).find(job=>job.id===pinned.dataset.pinPip);
-   if(p)vscode.postMessage({type:'dockToggle',item:{kind:'pip',id:p.id,title:p.name,scope:personalPip(p)?'':'project',look:{body:profile(p.profile).body||p.pip_type,ws:p.workspace_id||''}}});
+   const p=[...(S.jobs||[]),...jobsExtra,...(projectsAll.pips||[]),...(S.pip?[S.pip]:[])].find(job=>job&&job.id===pinned.dataset.pinPip);
+   let item=p?pinItem(p):null;
+   if(!item)try{const said=JSON.parse(pinned.dataset.pinItem||'');if(said&&said.kind==='pip'&&said.id===pinned.dataset.pinPip)item=said;}catch{}
+   if(item)vscode.postMessage({type:'dockToggle',item});
    return;
   }
   if(picker.click(event))return;

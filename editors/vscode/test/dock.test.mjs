@@ -185,6 +185,23 @@ test("the Pips view: each Pip's row has the same pin", async (t) => {
   } finally { await x.close(); }
 });
 
+test("a Pip's pin works whichever list drew its row: it carries what the dock keeps (All Pips' project Pips, 29 Nov)", async (t) => {
+  if (skipOrFail(t)) return;
+  const x = await openDock(browser, { pins: [], width: 440, height: 700 });
+  try {
+    await x.page.click("#side-tab-pips");
+    await x.page.locator("#pips-host [data-job]").first().waitFor();
+    const id = "pip_" + "e".repeat(32), item = { kind: "pip", id, title: "Tile checker", scope: "project", look: { body: "rook", ws: "ws_" + "f".repeat(32) } };
+    // A row from another list than the page's own (the projects list): its pin as the page draws one, with no Pip of that id in it.
+    await x.page.evaluate(([id, item]) => { const root = document.querySelector("#pips-host").shadowRoot || document.querySelector("#pips-host");
+      const b = document.createElement("button"); b.type = "button"; b.className = "dgc-pin job-pin"; b.dataset.pinPip = id; b.dataset.pinItem = JSON.stringify(item); b.textContent = "Pin";
+      (root.querySelector(".pip-app-root") || root).appendChild(b); b.click(); }, [id, item]);
+    await x.settle();
+    assert.deepEqual(keys(await dockNow(x.page)), [`pip:${id}`, "+"], "pinned from what its pin carries");
+    assert.deepEqual(x.errors, []);
+  } finally { await x.close(); }
+});
+
 test("the Library: a file, an artifact and a widget each have a pin beside their actions", async (t) => {
   if (skipOrFail(t)) return;
   const x = await openLibrary(browser, { width: 900 });
