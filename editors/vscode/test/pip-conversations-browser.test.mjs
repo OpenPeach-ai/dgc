@@ -158,6 +158,8 @@ test("switching keeps each conversation's draft and its place, and send, mark re
     await x.p.fill("#chatText", "a draft for the first chat");
     await show(x.p, TAX, "Tax papers");
     assert.equal(await boxText(x.p), "", "another conversation starts with an empty box");
+    // (Its messages come a moment after its title: on a Mac the log was still empty when read at once.)
+    await x.p.waitForFunction(() => /Paper 15 is filed/.test([...(window.__pipsRoot || document).querySelectorAll(".conversation-log .pip-message")].at(-1)?.textContent || ""), null, { timeout: 10000 }).catch(() => {});
     assert.match(await lastMessage(x.p), /Paper 15 is filed/);
     assert.equal(await inPage(x.p, (root) => root.querySelectorAll(".conversation-log .pip-message").length), 30, "its own messages only");
     await x.p.fill("#chatText", "tax draft");
