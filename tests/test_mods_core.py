@@ -462,3 +462,29 @@ class AuthoringLibraries(unittest.TestCase):
         self.assertEqual((root / "sdk/python/dgc_sdk/mods.py").read_bytes(),
                          (root / "dgc/mods/py/dgc_mod.py").read_bytes(),
                          "dgc_sdk.mods is a copy of dgc/mods/py/dgc_mod.py: change both")
+
+
+class GuardRulesTests(unittest.TestCase):
+    """Guard's words, checked against commands (read from its source: importing it starts the mod)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import ast, re
+        source = (Path(__file__).resolve().parents[1] / "dgc" / "mods" / "builtin" / "guard" / "main.py").read_text()
+        node = next(n for n in ast.parse(source).body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "RULES")
+        cls.rules = [(re.compile(p, re.IGNORECASE), says) for p, says in ast.literal_eval(node.value)]
+
+    def held(self, command):
+        return next((says for pattern, says in self.rules if pattern.search(command)), None)
+
+    def test_throwing_away_a_files_own_edits_is_held(self):
+        # (29 Nov, Auto mode: `git checkout -- billing/tax.py` ran and the edit was gone.)
+        for command in ("git checkout -- billing/tax.py", "git checkout HEAD -- a.py b.py", "git restore billing/tax.py",
+                        "git restore --worktree src/x.ts", "git checkout -- .", "git restore .", "git reset --hard"):
+            self.assertIsNotNone(self.held(command), command)
+
+    def test_a_branch_switch_unstaging_and_reading_are_not(self):
+        for command in ("git checkout main", "git checkout -b feature/x", "git restore --staged billing/tax.py",
+                        "git status", "git diff -- billing/tax.py", "git log --oneline -- billing/tax.py"):
+            self.assertIsNone(self.held(command), command)
+

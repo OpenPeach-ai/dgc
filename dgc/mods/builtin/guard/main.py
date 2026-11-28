@@ -12,6 +12,10 @@ RULES = [
     (r"\bgit\s+reset\s+--hard\b", "throws away every uncommitted change"),
     (r"\bgit\s+clean\s+-[a-zA-Z]*f", "deletes every file git doesn't track"),
     (r"\bgit\s+checkout\s+(--\s+)?\.(\s|$)|\bgit\s+restore\s+(\S+\s+)*\.(\s|$)", "throws away your uncommitted edits"),
+    # (A file's own edits too: `git checkout -- billing/tax.py` ran unasked in Auto mode, 29 Nov. A branch switch has no
+    # `--`; `git restore --staged` only unstages.)
+    (r"\bgit\s+checkout\s+(\S+\s+)*--\s+\S|\bgit\s+restore\s+(?![^;&|]*--staged\b)(\S+\s+)*[^-\s]\S*",
+     "throws away the uncommitted edits in the files named"),
     (r"\bgit\s+branch\s+-D\b", "deletes a branch even if its work isn't merged"),
     (r"(curl|wget)\b[^|]*\|\s*(sudo\s+)?(ba|z|)sh\b", "runs a script straight from the internet"),
     (r"\b(DROP\s+(TABLE|DATABASE)|TRUNCATE\s+TABLE)\b", "deletes a database table and its data"),
