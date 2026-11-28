@@ -97,6 +97,8 @@ for (const theme of ["dark-modern", "light-modern"]) {
         always: "Always allowed · commands that start with npm test",   // the rule in words (media/shared/rulewords.js)
         backend: "Denied by a rule",
       };
+      // (Every fade has ended: a slower machine read the card mid-way, at 0.955.)
+      await s.page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming?.().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
       for (const [id, words] of Object.entries(expected)) {
         const f = await s.facts(id);
         assert.equal(f.decision, words, id);
@@ -153,6 +155,8 @@ for (const theme of ["dark-modern", "light-modern"]) {
         form: "Submitted",
         cancel: "Cancelled",
       };
+      // (Every fade has ended: a slower machine read the card mid-way, at 0.955.)
+      await s.page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming?.().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
       for (const [id, words] of Object.entries(expected)) {
         const f = await s.facts(id);
         assert.equal(f.decision, words, id);

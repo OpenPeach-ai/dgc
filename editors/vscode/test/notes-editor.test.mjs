@@ -166,7 +166,8 @@ test("links: a typed address becomes one; Ctrl+K puts one on the chosen words; C
     assert.equal(await saved(x, "Links"), "Links\nsee https://tides.example/bay today\nthe [timetable](https://ferries.example/porto)");
     // A plain click only puts the caret there; Ctrl+click opens it, and only the web or mail.
     await p.locator(`${DOC} a`).first().click(); await x.rest(150); assert.deepEqual(opens, []);
-    await p.locator(`${DOC} a`).first().click({ modifiers: ["Control"] }); await x.rest(200);
+    // (⌘ on a Mac: there Ctrl+click is the right button's click.)
+    await p.locator(`${DOC} a`).first().click({ modifiers: ["ControlOrMeta"] }); await x.rest(200);
     assert.deepEqual(opens, ["https://tides.example/bay"]);
     const { Notes } = await notesModule(), seen = [], notes = new Notes(context(), { env: { openExternal: (url) => seen.push(url) } });
     for (const url of ["https://a.example/x", "mailto:me@example.org", "file:///etc/passwd", "javascript:alert(1)", "vscode://x", "command:workbench.action.reloadWindow", 7]) await ask(notes, { type: "homeNotesDo", op: "link", url });

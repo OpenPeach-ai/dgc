@@ -34,9 +34,12 @@ test("the watch: one call once changes settle, a rename over it counts, other fi
   const folder = mkdtempSync(join(scratch, "data-"));
   const file = join(folder, "ads.csv"), other = join(folder, "notes.txt");
   writeFileSync(file, "a,b\n1,2\n"); writeFileSync(other, "x");
+  // (macOS reports a write a moment late, and a watch started just after it hears it: the files settle first, and a
+  // refresh for what was written before the watch began is not this test's.)
+  await sleep(500);
   let calls = 0;
   const stop = W.watchFiles([file], () => { calls += 1; }, 200);
-  await sleep(150);
+  await sleep(450); calls = 0;
   writeFileSync(other, "y"); await sleep(400);
   assert.equal(calls, 0, "another file in the folder is not its file");
   writeFileSync(file, "a,b\n1,3\n"); writeFileSync(file, "a,b\n1,4\n"); await sleep(500);
