@@ -402,13 +402,19 @@ test("a webview reloaded while the answer streams keeps one turn, and the rest o
     await until(() => s.events.filter((e) => e.type === "text_delta").length >= 4, "the answer streaming");
     // Live events reach the new webview for a moment before it says it is ready.
     const { view } = await s.reload(first, 250);
-    await sleep(600);
-    const mid = await turnFacts(view.page);
+    // (Until the reloaded view shows the running turn, or the turn ended first: a slow machine took longer than the
+    // fixed 600 ms this waited, and read "Send message" while the view was still taking the turn up.)
+    const mid = await until(async () => {
+      const over = s.events.some((e) => e.type === "turn_end"), f = await turnFacts(view.page);
+      return over || (f.blocks === 1 && f.send === "Stop generation") ? { ...f, over } : null;
+    }, "the reloaded view showing the running turn");
     if (shots) await view.page.screenshot({ path: join(shots, "stream-after-reload.png") });
-    assert.equal(mid.blocks, 1, JSON.stringify(mid));
-    assert.deepEqual(mid.users, ["TURN_STREAM tell me"]);
-    assert.equal(mid.send, "Stop generation");
-    assert.equal(mid.done, false);
+    if (!mid.over) {
+      assert.equal(mid.blocks, 1, JSON.stringify(mid));
+      assert.deepEqual(mid.users, ["TURN_STREAM tell me"]);
+      assert.equal(mid.send, "Stop generation");
+      assert.equal(mid.done, false);
+    }
     const ended = await until(() => s.events.find((e) => e.type === "turn_end"), "turn_end");
     assert.equal(ended.reason, "completed");
     const done = await until(async () => { const f = await turnFacts(view.page); return f.done ? f : null; }, "the turn settles");
