@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { openGrid } from "./support/home-grid-scene.mjs";
 import { sample, FERRY } from "./support/notes-sample.mjs";
 import { cleanup, notesModule, context, ask } from "./support/notes-host.mjs";
+import { KEYS } from "./support/keys.mjs";
 
 let chromium;
 try { ({ chromium } = await import("@playwright/test")); } catch { chromium = null; }
@@ -79,7 +80,7 @@ test("typed as you go: a list starts with “- ”, numbers keep themselves in o
     await caretEnd(p, 3); await p.keyboard.press("Enter"); await p.keyboard.type("butter"); await x.rest(100);
     assert.deepEqual((await lines(p)).filter((l) => l[0] === "ol"), [["ol", "flour", "1"], ["ol", "butter", "2"], ["ol", "sugar", "3"]]);
     // Backspace at the start of a list line makes it plain words again; again joins it to the line above.
-    await p.keyboard.press("Home"); await p.keyboard.press("Backspace"); await x.rest(60);
+    await p.keyboard.press(KEYS.lineStart); await p.keyboard.press("Backspace"); await x.rest(60);
     assert.deepEqual((await lines(p))[4], ["p", "butter"]);
     await p.keyboard.press("Backspace"); await x.rest(60);
     assert.deepEqual((await lines(p)).slice(3, 5), [["ol", "flourbutter", "1"], ["ol", "sugar", "2"]]);
@@ -97,17 +98,17 @@ test("the format bar and the shortcuts: Bold, Italic, Heading, the three lists, 
     await p.keyboard.type("Plan"); await p.keyboard.press("Enter"); await p.keyboard.type("north quay early");
     // Bold by shortcut on chosen words; Italic by its button.
     for (let k = 0; k < 5; k++) await p.keyboard.press("Shift+ArrowLeft");
-    await p.keyboard.press("Control+b"); await x.rest(80);
+    await p.keyboard.press("ControlOrMeta+b"); await x.rest(80);
     assert.equal(await p.evaluate((sel) => document.querySelector(`${sel} b`)?.textContent, DOC), "early");
     assert.equal((await bar()).find((b) => b[0] === "bold")[1], "true", "the bar says Bold is on where the caret is");
     await p.click(`${OPEN} .nt-format button[data-cmd="italic"]`); await x.rest(80);
     assert.equal(await p.evaluate((sel) => document.querySelector(`${sel} i`)?.textContent, DOC), "early");
     assert.equal(await p.evaluate(() => document.activeElement?.classList.contains("nt-doc")), true, "the keyboard stays in the note");
-    await p.keyboard.press("Control+b"); await x.rest(60);
+    await p.keyboard.press("ControlOrMeta+b"); await x.rest(60);
     assert.equal(await p.evaluate((sel) => document.querySelector(`${sel} b`), DOC), null, "Bold again takes it off");
     // Bold while you write: turned on with nothing chosen, the next words are bold.
     // (On a line of its own: words typed at the end of italic words are italic too, as in any editor.)
-    await p.keyboard.press("End"); await p.keyboard.press("Enter"); await p.keyboard.type("and "); await p.keyboard.press("Control+b"); await p.keyboard.type("loud"); await p.keyboard.press("Control+b"); await p.keyboard.type(" then quiet");
+    await p.keyboard.press(KEYS.lineEnd); await p.keyboard.press("Enter"); await p.keyboard.type("and "); await p.keyboard.press("ControlOrMeta+b"); await p.keyboard.type("loud"); await p.keyboard.press("ControlOrMeta+b"); await p.keyboard.type(" then quiet");
     assert.equal(await p.evaluate((sel) => document.querySelector(`${sel} b`)?.textContent, DOC), "loud");
     // Headings: the button goes through heading, small heading, plain; Ctrl+Alt+1 and 2 choose one.
     await p.keyboard.press("Enter"); await p.keyboard.type("Before we go");
@@ -157,7 +158,7 @@ test("links: a typed address becomes one; Ctrl+K puts one on the chosen words; C
     // Ctrl+K on chosen words.
     await p.keyboard.press("Enter"); await p.keyboard.type("the timetable");
     for (let k = 0; k < 9; k++) await p.keyboard.press("Shift+ArrowLeft");
-    await p.keyboard.press("Control+k"); await x.rest(120);
+    await p.keyboard.press("ControlOrMeta+k"); await x.rest(120);
     assert.equal(await p.evaluate(() => document.activeElement?.matches("input.nt-url")), true, "the address field has the keyboard");
     await p.keyboard.type("ferries.example/porto"); await p.keyboard.press("Enter"); await x.rest(150);
     assert.deepEqual((await links())[1], ["timetable", "https://ferries.example/porto"], "an address typed without https:// gets it");
@@ -181,17 +182,17 @@ test("undo and redo while typing: Ctrl+Z, Ctrl+Shift+Z and the bar's Undo bring 
     await p.keyboard.type("Undo me"); await p.keyboard.press("Enter"); await p.keyboard.type("- one"); await p.keyboard.press("Enter"); await p.keyboard.type("two"); await x.rest(1200);
     await p.keyboard.press("Control+Shift+Digit9"); await x.rest(60);
     assert.deepEqual((await lines(p))[2], ["ck", "two", false]);
-    await p.keyboard.press("Control+z"); await x.rest(60);
+    await p.keyboard.press("ControlOrMeta+z"); await x.rest(60);
     assert.deepEqual((await lines(p))[2], ["ul", "two"], "Undo: the line is a bullet again");
-    await p.keyboard.press("Control+Shift+z"); await x.rest(60);
+    await p.keyboard.press("ControlOrMeta+Shift+z"); await x.rest(60);
     assert.deepEqual((await lines(p))[2], ["ck", "two", false], "Redo");
     await p.click(`${OPEN} .nt-format button[data-cmd="undo"]`); await x.rest(60);
     assert.deepEqual((await lines(p))[2], ["ul", "two"]);
-    await p.keyboard.press("Control+z"); await x.rest(60);
+    await p.keyboard.press("ControlOrMeta+z"); await x.rest(60);
     assert.ok((await lines(p)).length < 3 || (await lines(p))[2][1] !== "two", "and again: the typing before it");
-    for (let k = 0; k < 12; k++) await p.keyboard.press("Control+z");
+    for (let k = 0; k < 12; k++) await p.keyboard.press("ControlOrMeta+z");
     assert.deepEqual(await lines(p), [["p", ""]], "all the way back to the empty note, and no further");
-    for (let k = 0; k < 20; k++) await p.keyboard.press("Control+Shift+z");
+    for (let k = 0; k < 20; k++) await p.keyboard.press("ControlOrMeta+Shift+z");
     assert.deepEqual((await lines(p)).at(-1), ["ck", "two", false], "and Redo, all the way forward to the last thing done");
     assert.equal(await p.evaluate(() => document.activeElement?.classList.contains("nt-doc")), true);
     assert.equal(await saved(x, "Undo me"), "Undo me\n- one\n- [ ] two");

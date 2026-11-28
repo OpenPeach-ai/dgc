@@ -36,7 +36,7 @@ for (const width of [300, 440, 700]) {
       await x.edit(0); await x.answer("ask-replace"); b = await x.box();
       assert.deepEqual([b.ask, b.text, b.rows], ["", "And the budget?", ["And the weather in May?"]], "Replace draft: the message is in the box, by itself, and out of the queue");
       assert.equal(b.focus, true, "and the box has the caret");
-      await x.page.keyboard.press("Control+z"); b = await x.box();
+      await x.page.keyboard.press("ControlOrMeta+z"); b = await x.box();
       assert.equal(b.text.trim(), "half a thought", "Undo brings the draft back");
       assert.deepEqual(x.errors, []);
     } finally { await x.page.close(); }

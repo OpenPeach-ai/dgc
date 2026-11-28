@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { openGrid } from "./support/home-grid-scene.mjs";
 import { sample } from "./support/notes-sample.mjs";
 import { cleanup } from "./support/notes-host.mjs";
+import { KEYS } from "./support/keys.mjs";
 
 let chromium;
 try { ({ chromium } = await import("@playwright/test")); } catch { chromium = null; }
@@ -89,7 +90,7 @@ for (const width of [300, 700]) {
       await p.click(`${OPEN} .hc-note-row[data-note="ferry1"]`); await x.rest(400);
       const said = await p.evaluate((s) => [...document.querySelectorAll(`${s} button`)].map((b) => b.innerText.trim()).filter((w) => /^(Save|Done)\b/.test(w)), OPEN);
       assert.deepEqual(said, []);
-      await p.click(`${OPEN} .nt-doc`); await p.keyboard.press("Control+End"); await p.keyboard.type(" ok"); await x.rest(900);
+      await p.click(`${OPEN} .nt-doc`); await p.keyboard.press(KEYS.docEnd); await p.keyboard.type(" ok"); await x.rest(900);
       assert.match(await x.notes.text("ferry1"), / ok$/, "what was typed is kept by itself");
     } finally { await x.close(); }
   });

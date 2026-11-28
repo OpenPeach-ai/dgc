@@ -10,6 +10,7 @@ import { openGrid } from "./support/home-grid-scene.mjs";
 import { sample } from "./support/notes-sample.mjs";
 import { cleanup, notesModule, context, seed, ask } from "./support/notes-host.mjs";
 import { openNoteTab, tabModule } from "./support/notes-tab-scene.mjs";
+import { KEYS } from "./support/keys.mjs";
 
 let chromium;
 try { ({ chromium } = await import("@playwright/test")); } catch { chromium = null; }
@@ -72,11 +73,11 @@ test("a note in its tab: the same editor at the full width; what is typed in the
     assert.ok(look.tools.some((w) => /Unpin this note/.test(w)) && look.tools.some((w) => /Lock this note/.test(w)) && look.tools.some((w) => /More for this note/.test(w)));
     assert.notEqual(look.ground, look.ink);
     // Typed in the tab: kept, and the card's open note follows.
-    await q.click(".nt-doc"); await q.keyboard.press("Control+End"); await q.keyboard.press("Enter"); await q.keyboard.type("Bring coins for the café"); await tab.rest(1000); await x.rest(400);
+    await q.click(".nt-doc"); await q.keyboard.press(KEYS.docEnd); await q.keyboard.press("Enter"); await q.keyboard.type("Bring coins for the café"); await tab.rest(1000); await x.rest(400);
     assert.match(await x.notes.text("ferry1"), /\n- Bring coins for the café$/);
     assert.match(await p.locator(`${CARD} .nt-doc`).innerText(), /Bring coins for the café/, "the card shows what the tab wrote");
     // Typed in the card: the tab follows.
-    await p.click(`${CARD} .nt-doc`); await p.keyboard.press("Control+Home"); await p.keyboard.press("End"); await p.keyboard.type(", in May"); await x.rest(1000); await tab.rest(400);
+    await p.click(`${CARD} .nt-doc`); await p.keyboard.press(KEYS.docStart); await p.keyboard.press(KEYS.lineEnd); await p.keyboard.type(", in May"); await x.rest(1000); await tab.rest(400);
     assert.equal(await q.evaluate(() => document.querySelector(".nt-doc > .nt-l").textContent), "Ferry to Porto, in May");
     assert.equal(await q.title(), "Ferry to Porto, in May");
     // Deleted from its ⋯ menu: the tab says so and offers Undo.
@@ -106,9 +107,9 @@ test("in the card: ⋯ has Duplicate, Open in an editor tab, Export and Copy; Ct
     let all = await x.notes.list(); assert.equal(all.filter((n) => n.title === "Seeds for spring").length, 2);
     const copy = all.find((n) => n.title === "Seeds for spring" && n.id !== "seeds1");
     assert.equal(await p.evaluate(() => document.querySelector(".hc-open .nt-doc")?.textContent.includes("Tomatoes")), true, "the copy is the note that is open now");
-    await p.click(`${OPEN} .nt-doc`); await p.keyboard.press("Control+End"); await p.keyboard.type(" and dill"); await x.rest(900);
+    await p.click(`${OPEN} .nt-doc`); await p.keyboard.press(KEYS.docEnd); await p.keyboard.type(" and dill"); await x.rest(900);
     assert.match(await x.notes.text(copy.id), /and dill$/); assert.equal(await x.notes.text("seeds1"), "Seeds for spring\nTomatoes, basil, sweet peas", "the first is as it was");
-    await p.keyboard.press("Control+d"); await x.rest(400);
+    await p.keyboard.press("ControlOrMeta+d"); await x.rest(400);
     assert.equal((await x.notes.list()).filter((n) => n.title === "Seeds for spring").length, 3, "Ctrl+D in a note duplicates it");
     // A whole folder, from the folder menu.
     await p.keyboard.press("Escape"); await x.rest(200);

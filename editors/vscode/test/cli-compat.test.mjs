@@ -193,8 +193,9 @@ test("every field the extension always sends exists in the oldest CLI it support
 });
 
 test("the pinned minimum is a released CLI or the exact CLI candidate being built", () => {
+  if (MIN_CLI === SOURCE_CLI) return;          // this checkout's own CLI: no tags needed (a copy without Git has none)
   const tags = execFileSync("git", ["tag", "--list", "v*"], { cwd: repo, encoding: "utf8" })
     .split("\n").map((t) => t.trim()).filter(Boolean);
-  assert.ok(tags.includes(`v${MIN_CLI}`) || MIN_CLI === SOURCE_CLI,
+  assert.ok(tags.includes(`v${MIN_CLI}`),
     `dgcCliVersion is ${MIN_CLI}, which is neither released nor this checkout's CLI`);
 });

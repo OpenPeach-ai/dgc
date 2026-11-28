@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { build, buildSync } from "esbuild";
 import { THEMES } from "./support/options-scene.mjs";
 import { readStylesheet } from "./support/stylesheet.mjs";
+import { KEYS } from "./support/keys.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 let chromium;
@@ -213,7 +214,7 @@ test("ChatDGC: @pip lists the Pips with faces, and the chosen one is its face an
     assert.deepEqual(look, { face: true, style: 0, name: "composerArtifactWords" });
     const text = await copied(s.page);
     assert.equal(text, "Ask @Site Traffic about it", "never a stylesheet");
-    await s.page.keyboard.press("End");
+    await s.page.keyboard.press(KEYS.lineEnd);
     await s.page.keyboard.press("Enter");
     const sent = (await s.posted("send")).at(-1);
     assert.equal(sent.text, "Ask Site Traffic about it");
@@ -253,10 +254,10 @@ test("ChatDGC: undo brings a mark back, a draft keeps its marks through a reload
     await s.box().click();
     await s.page.keyboard.type("Use @comp");
     await s.page.keyboard.press("Tab");
-    await s.page.keyboard.press("Control+Z");
+    await s.page.keyboard.press("ControlOrMeta+Z");
     assert.equal(await value(s.page), "Use @comp", "undone: the token as it was typed");
     assert.equal(await s.page.locator("#cd-input .composer-pill").count(), 0);
-    await s.page.keyboard.press("Control+Shift+Z");
+    await s.page.keyboard.press("ControlOrMeta+Shift+Z");
     assert.equal(await s.page.locator("#cd-input .composer-pill.pill-plugin").count(), 1, "redone: the mark");
     await s.page.keyboard.type(" now");
     const saved = await s.page.evaluate(() => window.__state);
@@ -266,7 +267,7 @@ test("ChatDGC: undo brings a mark back, a draft keeps its marks through a reload
       assert.equal(await value(back.page), "Use Composio now");
       assert.equal(await back.page.locator("#cd-input .composer-pill.pill-plugin img").count(), 1, "the draft's mark, with its logo");
       await back.box().click();
-      await back.page.keyboard.press("End");
+      await back.page.keyboard.press(KEYS.lineEnd);
       // A rich paste brings its words only, and no markup into the box.
       await back.page.evaluate(() => {
         const data = new DataTransfer();
@@ -277,7 +278,7 @@ test("ChatDGC: undo brings a mark back, a draft keeps its marks through a reload
       assert.equal(await back.page.locator("#cd-input img[src^=https], #cd-input b").count(), 0, "no markup got in");
       const text = await copied(back.page);
       assert.equal(text, "Use @Composio nowbold words");
-      await back.page.keyboard.press("End");
+      await back.page.keyboard.press(KEYS.lineEnd);
       await back.page.evaluate((words) => {
         const data = new DataTransfer();
         data.setData("text/plain", words);
@@ -487,7 +488,7 @@ for (const embedded of [true, false]) {
       await p.$("#chat-context-toggle").click();
       await p.page.keyboard.press("Escape");
       await p.box().click();
-      await p.page.keyboard.press("End");
+      await p.page.keyboard.press(KEYS.lineEnd);
       assert.equal(await p.page.evaluate(() => window.__before === window.__box()), true, "the same element");
       assert.equal(await p.page.evaluate(() => window.__box().querySelectorAll(".pill-plugin").length), 1);
       await p.page.keyboard.type("!");
@@ -506,7 +507,7 @@ for (const embedded of [true, false]) {
       await p.page.evaluate(() => { const box = window.__box(), root = box.getRootNode(), sel = root.getSelection ? root.getSelection() : window.getSelection(); const at = [...box.childNodes].findIndex((n) => n.nodeType === 1); const range = document.createRange(); range.setStart(box, at + 1); range.collapse(true); sel.removeAllRanges(); sel.addRange(range); box.focus(); });
       await p.page.keyboard.press("Backspace");
       assert.equal(await pipValue(p.page), "Hi  there!");
-      await p.page.keyboard.press("Control+Z");
+      await p.page.keyboard.press("ControlOrMeta+Z");
       assert.equal(await pipValue(p.page), "Hi Composio there!");
       assert.equal(await p.page.evaluate(() => window.__box().querySelectorAll(".pill-plugin").length), 1, "the mark is back");
     } finally { await p.close(); }

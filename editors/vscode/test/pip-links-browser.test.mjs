@@ -215,7 +215,7 @@ test("a link pill comes back as a pill when a message is given back to the box, 
     assert.equal(held.text, `Read ${LINK}`);
     assert.equal(held.pills.length, 1);
     // Select all, cut, paste: the pill is a pill again (the box's own memory of its last copy).
-    await x.p.keyboard.press("Control+A");
+    await x.p.keyboard.press("ControlOrMeta+A");
     const cut = await x.p.evaluate(() => { const b = (window.__pipsRoot || document).querySelector("#chatText"); const data = new DataTransfer();
       b.dispatchEvent(new ClipboardEvent("cut", { clipboardData: data, bubbles: true, cancelable: true, composed: true })); return data.getData("text/plain"); });
     assert.equal(cut, `Read ${LINK}`, "on the clipboard it is the link itself");

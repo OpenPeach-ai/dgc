@@ -719,7 +719,7 @@ test("the row closes, goes with the send and with the draft, and text typed stay
   await vscodePaste({ plain: "c\u200Bd\u200B" }, { fresh: false });
   assert.equal(await notice(), "Removed 3 invisible characters from the pasted text", "a second paste adds to the first");
 
-  await page.keyboard.press("Control+A");
+  await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.press("Backspace");
   assert.equal(await notice(), null, "the draft cleared by hand");
 

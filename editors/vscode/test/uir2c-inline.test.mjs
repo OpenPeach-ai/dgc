@@ -7,6 +7,7 @@ import { chromiumOrNull } from "./support/look-probe.mjs";
 import { launchArgs, openPip, openWork } from "./support/uir2a-scene.mjs";
 import * as chat from "./support/chat-scene.mjs";
 import { INLINE_REPLY, INLINE_GIT, inlineRead, boxDecorations, inlineClick } from "./support/uir2c-scene.mjs";
+import { MAC } from "./support/keys.mjs";
 
 const chromium = await chromiumOrNull();
 let browser;
@@ -48,7 +49,7 @@ for (const [name, open] of Object.entries(SURFACES)) for (const width of [300, 7
       for (const s of got.swatches) { assert.ok(s.w >= 8 && s.w <= 13 && s.w === s.h, `a small square (${s.w}x${s.h})`); assert.equal(s.inPre, false); assert.match(s.name, /colour/i, "it has a spoken name");
         assert.match(s.title, /#[0-9a-f]{6}.*rgb\(.*hsl\(/i, "pointed at, it says the colour in hex, rgb and hsl"); }
       assert.deepEqual(got.keys.map((k) => k.as), ["Ctrl+Shift+P", "⌘K", "F5", "Alt+Enter"], "the shortcuts are keys; 'Enter the value' is words");
-      assert.deepEqual(got.keys[0].caps, ["Ctrl", "Shift", "P"]); assert.deepEqual(got.keys[2].caps, ["F5"]);
+      assert.deepEqual(got.keys[0].caps, MAC ? ["⌃", "⇧", "P"] : ["Ctrl", "Shift", "P"]); assert.deepEqual(got.keys[2].caps, ["F5"]);   // a Mac draws its own symbols
       assert.equal(got.keys[0].radius, "4px", "key caps wear the code chip's corner");
       assert.deepEqual(got.times.map((n) => n.text), ["09:00 UTC", "3pm PST"], "the times with a zone; 12:30 has none");
       for (const n of got.times) { assert.match(n.line, /underline/); assert.match(n.title, /your time/i); assert.match(n.title, /ago|in \d+|now|yesterday|tomorrow/); }
@@ -125,7 +126,8 @@ test("Work: a reply that grows is decorated once at every step, and Copy copies 
     const got = await inlineRead(x.page, "#log .msg.dgc .text");
     assert.deepEqual([got.swatches.map((s) => s.code), got.keys.map((k) => k.as), got.times.map((n) => n.text)], [["#7c5cff", "rgb(255, 120, 0)"], ["Ctrl+Shift+P"], ["09:00 UTC"]]);
     assert.ok(counts.includes(1) && counts.at(-1) === 2 && counts.every((c, i) => i === 0 || c >= counts[i - 1]), `the swatches arrive with their codes and stay (${counts.join(",")})`);
-    assert.equal(await x.page.evaluate(() => document.querySelector("#log .msg.dgc .text").innerText.replace(/\s+/g, " ").trim()), text, "the words read as they were written");
+    assert.equal(await x.page.evaluate(() => document.querySelector("#log .msg.dgc .text").innerText.replace(/\s+/g, " ").trim()), MAC ? text.replace("Ctrl+Shift+P", "⌃⇧P") : text,
+      "the words read as they were written (a Mac shows its keys as its own symbols)");
     await x.page.evaluate(() => [...document.querySelectorAll('#log .msg.dgc button')].find((b) => /^copy/i.test(b.getAttribute("aria-label") || b.title || ""))?.click());
     await x.page.waitForTimeout(80);
     assert.equal((await x.posted("copy")).at(-1)?.text.trim(), text, "Copy copies the original words");

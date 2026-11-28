@@ -8,6 +8,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { chromiumOrNull } from "./support/look-probe.mjs";
 import { launchArgs, openPip, openWorkQueue } from "./support/uir2a-scene.mjs";
+import { KEYS } from "./support/keys.mjs";
 
 const chromium = await chromiumOrNull();
 let browser;
@@ -46,7 +47,7 @@ test("66 Work: Edit takes a queued message out, and it is back in the box (words
     assert.equal(b.focus, true, "the keyboard is in the box");
     assert.deepEqual(b.rows, [], "it left the queue");
     assert.equal(await x.page.evaluate((text) => [...document.querySelectorAll("#log .msg.user")].filter((n) => !n.hidden && n.textContent.includes(text)).length, "Also add a note"), 0, "and it is not in the transcript");
-    await x.page.keyboard.press("End"); await x.page.keyboard.type(" today"); await x.page.keyboard.press("Alt+Enter"); await x.page.waitForTimeout(60);
+    await x.page.keyboard.press(KEYS.lineEnd); await x.page.keyboard.type(" today"); await x.page.keyboard.press("Alt+Enter"); await x.page.waitForTimeout(60);
     const again = (await x.posted("prompt")).pop();
     assert.match(again.text, /Also add a note to the changelog.*today/s);
     assert.deepEqual([again.output, again.skills], ["slides", ["fixture"]], "sent again with its mark and its Artifact choice");
@@ -101,7 +102,7 @@ test("66 Work: a draft in the box is never lost: Edit asks before replacing it",
     assert.equal(b.text.trim(), "Also add a note to the changelog");
     assert.equal(b.focus, true);
     // The replaced draft is one undo away.
-    await x.page.keyboard.press("Control+Z"); await x.page.waitForTimeout(80);
+    await x.page.keyboard.press("ControlOrMeta+Z"); await x.page.waitForTimeout(80);
     assert.equal((await x.box()).text.trim(), "half a thought", "Undo brings the draft back");
     assert.deepEqual(x.errors, []);
   } finally { await x.page.close(); }

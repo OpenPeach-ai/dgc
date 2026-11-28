@@ -369,19 +369,19 @@ test("5. with more than 8 folders the menu has a search field: type to narrow by
     assert.deepEqual(m.shown, [folders[8].folder], "typing narrows the folders to the ones whose name matches, whatever the case");
     assert.equal(m.search.focused, true);
     // By path: "c2x" is in one path only.
-    await p.keyboard.press("Control+A"); await p.keyboard.type("c2x");
+    await p.keyboard.press("ControlOrMeta+A"); await p.keyboard.type("c2x");
     await settle(p);
     m = await menuNow(p);
     assert.deepEqual(m.shown, [folders[3].folder], "and to the ones whose path matches");
     // Nothing matches: it says so, and Enter chooses nothing.
-    await p.keyboard.press("Control+A"); await p.keyboard.type("zzzz");
+    await p.keyboard.press("ControlOrMeta+A"); await p.keyboard.type("zzzz");
     await settle(p);
     m = await menuNow(p);
     assert.deepEqual([m.shown, /zzzz/.test(m.none)], [[], true], "nothing matches: it says so");
     await p.keyboard.press("Enter");
     assert.ok(await menuNow(p), "Enter with nothing found chooses nothing");
     // The field keeps its place while the list under it scrolls.
-    await p.keyboard.press("Control+A"); await p.keyboard.type("repo");
+    await p.keyboard.press("ControlOrMeta+A"); await p.keyboard.type("repo");
     await settle(p);
     m = await menuNow(p);
     assert.ok(m.shown.length > 8, "many match “repo”");

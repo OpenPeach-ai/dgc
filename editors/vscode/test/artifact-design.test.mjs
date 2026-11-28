@@ -340,7 +340,7 @@ test("open an artboard: pick a part, restyle it in the panel, change its words i
   await scene.clearPosted();
   // Words changed in place.
   await frame.locator("p.lead").dblclick();
-  await page.keyboard.press("Control+A");
+  await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.type("Roasted this morning.");
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__posted.some((m) => m.type === "designEdit"));
@@ -357,7 +357,7 @@ test("open an artboard: pick a part, restyle it in the panel, change its words i
   await page.waitForFunction(() => document.querySelector(".dz-board[data-board='b2'] iframe")?.dataset.mode === "edit");
   frame = await scene.frameOf("b2");
   await frame.locator("h1").dblclick();
-  await page.keyboard.press("Control+A"); await page.keyboard.type("Log in"); await page.keyboard.press("Enter");
+  await page.keyboard.press("ControlOrMeta+A"); await page.keyboard.type("Log in"); await page.keyboard.press("Enter");
   await page.waitForFunction(() => window.__posted.some((m) => m.type === "designEdit"));
   edits = await scene.edits();
   assert.match(edits[0].html, /<h1>Log in<\/h1>/);
