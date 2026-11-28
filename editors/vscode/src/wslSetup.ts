@@ -6,7 +6,7 @@ import { homedir } from "os";
 import { join } from "path";
 import type { HostRoute } from "./backend";
 import { bridge } from "./wslBridge";
-import { DEFAULT_DISTRO, LINUX_USER, distroName, enableWslCommand, launch, notSetUp, runWsl, setupSteps, state } from "./wslHost";
+import { DEFAULT_DISTRO, LINUX_USER, distroName, editorZone, enableWslCommand, launch, notSetUp, runWsl, setupSteps, state, zoneArgs } from "./wslHost";
 import { pathMap } from "./wslPaths";
 
 /** On native Windows, unless the user turned it off or chose a DGC executable themselves: DGC's distro name. */
@@ -72,7 +72,7 @@ async function setUp(distro: string, log: vscode.OutputChannel): Promise<boolean
   const run = runWsl();
   const where = await state(run, distro);
   log.appendLine(`[DGC on Windows] ${distro}: ${where}`);
-  if (where === "ready") { return true; }
+  if (where === "ready") { await keepZone(run, distro, log); return true; }
   if (where === "no-wsl") {
     // A dialog, not a toast: nothing in DGC works until this is answered, and a toast hides itself unread.
     const TURN_ON = "Turn on WSL", LEARN = "Learn more";
@@ -121,6 +121,19 @@ async function setUp(distro: string, log: vscode.OutputChannel): Promise<boolean
         return false;
       }
     }
-    return (await state(run, distro)) === "ready";
+    const ready = (await state(run, distro)) === "ready";
+    if (ready) { await keepZone(run, distro, log); }
+    return ready;
   });
+}
+
+/** The distro's clock in the editor's zone (wslHost.ts ZONE_SCRIPT). A Pips runner already running takes it at its
+ *  next start; DGC started from here has it at once (TZ, wslHost.ts launch). Never stops DGC from starting. */
+async function keepZone(run: ReturnType<typeof runWsl>, distro: string, log: vscode.OutputChannel): Promise<void> {
+  const zone = editorZone();
+  if (!zone) { return; }
+  try {
+    const result = await run(zoneArgs(distro, zone), { timeoutMs: 30_000 });
+    if (/changed/.test(result.out)) { log.appendLine(`[DGC on Windows] ${distro}: its clock is now in ${zone}`); }
+  } catch { /* as it was */ }
 }

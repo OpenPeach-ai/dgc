@@ -130,6 +130,29 @@ test("setting it up: the distro, then prepared as root from fixed text, then DGC
   assert.deepEqual(host.setupSteps("no-wsl", "DGC"), [], "turning WSL on needs an administrator: never a silent step");
 });
 
+test("the distro's clock is set to the editor's zone, as root, by the name its tz database has (29 Nov, Windows 11)", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { mkdtempSync, mkdirSync, writeFileSync, readlinkSync, readFileSync, rmSync, symlinkSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const root = mkdtempSync(join(tmpdir(), "dgc-zone-"));
+  try {
+    mkdirSync(join(root, "zi", "Asia"), { recursive: true }); mkdirSync(join(root, "zi", "Etc")); mkdirSync(join(root, "etc"));
+    writeFileSync(join(root, "zi", "Asia", "Kolkata"), "TZif"); writeFileSync(join(root, "zi", "Etc", "UTC"), "TZif");
+    writeFileSync(join(root, "zi", "tzdata.zi"), "# version 2026f\nL Asia/Kolkata Asia/Calcutta\nL Asia/Ho_Chi_Minh Asia/Saigon\n");
+    symlinkSync(join(root, "zi", "Etc", "UTC"), join(root, "etc", "localtime"));
+    const script = host.ZONE_SCRIPT.replaceAll("/usr/share/zoneinfo", join(root, "zi")).replaceAll("/etc/", join(root, "etc") + "/");
+    const run = (zone) => execFileSync("/bin/sh", ["-c", script, "sh", zone], { encoding: "utf8" });
+    assert.equal(run("Asia/Calcutta").trim(), "changed", "an old ICU name: the zone it links to");
+    assert.equal(readlinkSync(join(root, "etc", "localtime")), join(root, "zi", "Asia", "Kolkata"));
+    assert.equal(readFileSync(join(root, "etc", "timezone"), "utf8"), "Asia/Kolkata\n");
+    assert.equal(run("Asia/Kolkata"), "", "already set: nothing changes");
+    for (const zone of ["Asia/Saigon", "Mars/Olympus"]) assert.equal(run(zone), "", `${zone}: a zone the distro lacks changes nothing`);
+    assert.equal(readlinkSync(join(root, "etc", "localtime")), join(root, "zi", "Asia", "Kolkata"));
+    const args = host.zoneArgs("DGC", "Asia/Kolkata");
+    assert.deepEqual([args.slice(0, 7), args.slice(-2)], [["-d", "DGC", "-u", "root", "--exec", "/bin/sh", "-c"], ["sh", "Asia/Kolkata"]], "the zone is an argument, never script text");
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test("commands: the Windows paths the backend reads or compares become the distro's, nothing else", () => {
   const b = wire.bridge(paths.pathMap("DGC"));
   assert.deepEqual(b.toBackend({ type: "open_chat", request_id: "r", cwd: "C:\\proj" }), { type: "open_chat", request_id: "r", cwd: "/mnt/c/proj" });

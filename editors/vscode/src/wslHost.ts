@@ -164,6 +164,24 @@ export const INSTALL_SCRIPT = [
   "curl -fsSL \"${DGC_BASE_URL:-https://vibedgc.com}/install.sh\" | DGC_SKIP_EXTENSION=1 bash",
 ].join("\n");
 
+/** As root in the distro, each time DGC is found ready: its clock in the editor's zone ($1), so everything DGC runs
+ *  there (a Pip's routine "every day at 08:30", what day a Pip says it is, a session's time) agrees with Windows. The
+ *  distro runs systemd, under which WSL doesn't give it Windows' zone: it stayed on UTC, and Core said "It's Saturday"
+ *  at 02:48 on a Sunday in India (29 Nov, Windows 11). An old ICU name (Asia/Calcutta) is the zone the distro's tz
+ *  database links it to. Changes nothing when the zone is already set or unknown; prints "changed" when it set it. */
+export const ZONE_SCRIPT = [
+  "z=$1; d=/usr/share/zoneinfo",
+  "[ -f \"$d/$z\" ] || z=$(awk -v n=\"$1\" '$1==\"L\" && $3==n {print $2; exit}' \"$d/tzdata.zi\" 2>/dev/null)",
+  "[ -n \"$z\" ] && [ -f \"$d/$z\" ] || exit 0",
+  "[ \"$(readlink /etc/localtime)\" = \"$d/$z\" ] && exit 0",
+  "ln -sfn \"$d/$z\" /etc/localtime && printf '%s\\n' \"$z\" > /etc/timezone && echo changed",
+].join("\n");
+
+/** wsl.exe's arguments for ZONE_SCRIPT with ZONE (already checked by editorZone: no shell reads it, it is $1). */
+export function zoneArgs(distro: string, zone: string): string[] {
+  return ["-d", distro, "-u", "root", "--exec", "/bin/sh", "-c", ZONE_SCRIPT, "sh", zone];
+}
+
 export type Step = { title: string; args: string[]; input?: string; timeoutMs: number };
 
 /** What setting it up from STATE still takes, in order. "no-wsl" has none here: it needs an administrator. */
