@@ -74,6 +74,18 @@
   .dgc-tab-count { position: absolute; z-index: 1; top: 2px; left: calc(50% + 2px); min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; font-size: 9.5px; line-height: 14px; }
   .dgc-tab-count[data-news-only] { top: 4px; left: calc(50% + 6px); min-width: 0; width: 6px; height: 6px; padding: 0; border-radius: 50%; font-size: 0; }
 }
+/* The same icons from 280 px up where the words would be cut, in a font wider than the one the switch was measured in
+   (a Mac's own: "Home 99+" was cut up to 383 px, 28 Nov): media/main.js measures the bar with its words and marks it,
+   trying each tab as wide as its words first (snug, as under 370 px), then the icons. */
+.dgc-tabs[data-fit="snug"] .dgc-tabs-bar { gap: 1px; }
+.dgc-tabs[data-fit="snug"] .dgc-tab { flex: 1 1 auto; gap: 4px; padding: 0 3px; }
+.dgc-tabs[data-fit="icons"] .dgc-tab { flex: 1 1 0; gap: 0; padding: 0; }
+.dgc-tabs[data-fit="icons"] .dgc-tab .dgc-tab-icon.codicon { display: block; font-size: 16px; }
+.dgc-tabs[data-fit="icons"] .dgc-tab-flip::after { content: none; }
+.dgc-tabs[data-fit="icons"] .dgc-tab-flip > span { padding: 0; }
+.dgc-tabs[data-fit="icons"] .dgc-tab-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.dgc-tabs[data-fit="icons"] .dgc-tab-count { position: absolute; z-index: 1; top: 2px; left: calc(50% + 2px); min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; font-size: 9.5px; line-height: 14px; }
+.dgc-tabs[data-fit="icons"] .dgc-tab-count[data-news-only] { top: 4px; left: calc(50% + 6px); min-width: 0; width: 6px; height: 6px; padding: 0; border-radius: 50%; font-size: 0; }
 /* Five icon tabs are narrow (about 35 px at 200, 29 px at 170): Home's number starts at its icon's middle and is set a
    little closer, so "99+" still ends 3 px or more before Work's icon. */
 @container (max-width: 239px) {

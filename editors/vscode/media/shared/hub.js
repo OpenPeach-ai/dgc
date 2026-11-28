@@ -54,6 +54,7 @@
     const most = () => { const n = typeof first === "function" ? Number(first()) : NaN; return Number.isFinite(n) && n > 0 ? Math.floor(n) : FIRST; };
     const open = new Set();          // groups shown in full
     let cuts = new Set();            // cards whose line does not show whole here: they open instead
+    let tight = new Set();           // cards whose words show whole only with the answers beside the small line
     const filter = () => "all";
     const counts = () => { const n = { all: state.cards.length, work: 0, chat: 0, personal: 0, project: 0 }; for (const c of state.cards) if (n[c.source] !== undefined) n[c.source]++; return n; };
 
@@ -65,7 +66,7 @@
       // A chip is shown only for what the card's own words do not already say.
       const said = `${c.title} · ${c.from}`.toLowerCase(), word = (chip) => String((chip && typeof chip === "object" ? chip.label : chip) ?? "").trim();
       const chips = here ? [] : (c.chips || []).filter((chip) => word(chip) && !said.includes(word(chip).toLowerCase()));
-      return Card.html({ id: `hub-${c.key}`, cls: `dgc-card-thin dgc-hub-card${here ? " dgc-hub-answers" : ""}${here && c.mono ? " dgc-hub-mono" : ""}${c.held ? " dgc-hub-held" : ""}`,
+      return Card.html({ id: `hub-${c.key}`, cls: `dgc-card-thin dgc-hub-card${here ? " dgc-hub-answers" : ""}${here && c.mono ? " dgc-hub-mono" : ""}${here && !c.mono && tight.has(c.key) ? " dgc-hub-tight" : ""}${c.held ? " dgc-hub-held" : ""}`,
         label: `${c.label || `${c.from}: ${c.title}`}${here ? `: ${c.full}` : chips.length ? `. ${chips.map(word).join(", ")}` : ""}`,
         attrs: { "data-key": c.key, "data-source": c.source, "data-group": c.group, ...(Array.isArray(c.fromShort) && c.fromShort.length ? { "data-from": JSON.stringify([c.from, ...c.fromShort.slice(0, 4)]) } : {}) },
         icon: { html: c.who?.html || "", face: true }, title: c.title, sub: c.from, chips, note: here ? c.full : undefined,
@@ -143,10 +144,14 @@
       if (!always && !shown.length && !(state.more && mine.some(([group]) => group === "needs")) && empty) html += `<p class="dgc-hub-empty">${esc(empty)}</p>`;
       host.innerHTML = html;
       };
-      // A card is answered here only where it shows its line whole: drawn so first, then any that is cut opens instead.
-      cuts = new Set();
+      // A card is answered here only where it shows its line whole: drawn so first; one that is cut has its answers
+      // beside the small line and its words the card's whole width, as at the narrowest (a wider font than the one the
+      // card was measured in, a Mac's own, wrapped "Change Morning brief?" beside the answers at 300 px, 28 Nov); any
+      // still cut opens instead.
+      cuts = new Set(); tight = new Set();
       render();
-      const cut = cutNow();
+      let cut = cutNow();
+      if (cut.length) { tight = new Set(cut); render(); cut = cutNow(); }
       if (cut.length) { cuts = new Set(cut); render(); }
       tidy();
       onDraw?.(host);

@@ -5,6 +5,7 @@
 // opens what was taken, kind by kind, with Dismiss. The box never moves. Real Chromium, dark and light, 700 and 300 px.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import { PINNED_FONT } from "./support/font.mjs";
 import { openRailScene } from "./support/rail-scene.mjs";
 import { openChatDgc } from "./support/dgc-look-scene.mjs";
 import { openChat as openPip } from "./support/pip-chat-scene.mjs";
@@ -129,7 +130,9 @@ for (const theme of ["dark", "light"]) for (const width of [700, 300]) {
       assert.equal(s.line.height, 36, "one line, as before the paste"); assert.equal(s.line.height, before.line.height);
       assert.deepEqual([s.box.top, s.box.bottom], [before.box.top, before.box.bottom], "the box has not moved");
       if (width >= 700) { assert.equal(s.pill?.said, "Removed 5", "its short form"); assert.equal(s.act, "", "no line action while it shares the bar"); }
-      else { assert.equal(s.behindMore, true, "it is the first to go behind +N"); assert.equal(s.more, "+1"); }
+      else { assert.equal(s.behindMore, true, "it is the first to go behind +N");
+        // (How many go behind it is the font's: one in the pinned font; a wider one, a Mac's own, sends a second.)
+        if (PINNED_FONT) assert.equal(s.more, "+1"); else assert.match(s.more, /^\+[1-9]$/); }
       assert.equal(s.sideways, false);
       assert.deepEqual(x.errors, []);
     } finally { await x.close(); }

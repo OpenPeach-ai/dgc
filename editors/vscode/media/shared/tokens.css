@@ -304,7 +304,9 @@ body.vscode-high-contrast, body.vscode-high-contrast-light {
    a red fill, the editor's own error red (its input-validation error border: #BE1100 in the Dark, Light and High
    Contrast themes, where white words read at about 5.9:1; never DGC's own --err). It takes the place of the normal
    fill on its view: still one filled button there.
-   A dialog's main action that carries a mark, or whose words do not fit the box, takes the one wide size.
+   A dialog's main action that carries a mark, or whose words do not fit the box, takes the one wide size; words that
+   do not fit that either (a font wider than the one these sizes were measured in: a Mac's own) grow the button to
+   their width, .fit, never wider than its row (src/buttonFit.js gives both where the words vary).
    A small button whose words do not fit its 76 px ("Check sign-in", "Open report" on a Pip's report card) takes the
    roomy button's width at the small height (--btn-w-sm-wide), so it lines up with the buttons above it: never cut.
    Every stylesheet reads these tokens for its buttons; .dgc-btn below is the button itself, for anything new.
@@ -332,6 +334,7 @@ body.vscode-high-contrast, body.vscode-high-contrast-light {
 }
 .dgc-btn.small { width: var(--btn-w-sm); height: var(--btn-h-sm); padding: 0 var(--btn-pad-sm); font-size: var(--t-xs); line-height: calc(var(--btn-h-sm) - 2px); }
 .dgc-btn.wide { width: var(--btn-w-wide); }
+.dgc-btn.fit { width: auto; min-width: min(var(--btn-w-wide), 100%); max-width: 100%; }
 .dgc-btn:hover:not(:disabled) { border-color: var(--btn-line-hover); background: var(--btn-wash); transform: var(--btn-up); transition-duration: var(--btn-in); }
 .dgc-btn:active:not(:disabled) { transform: var(--btn-down); transition-duration: var(--btn-press); }
 .dgc-btn.primary, .dgc-btn.primary:hover:not(:disabled) { border-color: transparent; background: var(--btn-fill); color: var(--btn-on-fill); }

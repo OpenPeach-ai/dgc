@@ -5,6 +5,8 @@
 //     its card; the answers beside the words, never under them; every answer reached with Tab
 //   - chips never add a row: they show where a line is free, and never one that repeats the card's own sentence
 //   - a card answered where it is (Apply / Not now, Create / Reject, Allow / Not now, Undo) is the others' height
+//   - a card whose words would be cut beside its answers (a wider font, a Mac's own) has them beside the small line,
+//     over its sentence at the card's whole width, as at the narrowest: still the others' height
 //   - a command to allow keeps its one line at the card's whole width: that one kind is a little taller where the
 //     answers have no room beside its sentence, and the others' height where they do
 import { after, before, test } from "node:test";
@@ -77,7 +79,11 @@ const measure = (page) => page.evaluate(() => [...document.querySelectorAll("#ho
   const over = [];
   for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) if (hit(parts[i], parts[j])) over.push(`${parts[i].textContent.slice(0, 20) || parts[i].className} / ${parts[j].textContent.slice(0, 20)}`);
   const face = r(card.querySelector(".dgc-card-icon")), title = r(card.querySelector(".dgc-card-title")), sub = card.querySelector(".dgc-card-sub");
-  return { key: card.dataset.key, mono: card.classList.contains("dgc-hub-mono"), height: Math.round(box.height * 2) / 2, width: Math.round(box.width), outside, cut, over,
+  const acts = card.querySelector(".dgc-card-actions"), subR = sub ? r(sub) : null;
+  return { key: card.dataset.key, mono: card.classList.contains("dgc-hub-mono"), tight: card.classList.contains("dgc-hub-tight"),
+    // (Where the words would be cut beside the answers, hub.js puts the answers beside the small line, over the sentence, which has the card's whole width.)
+    tightRow: !!(acts && subR) && buttons.every((b) => r(b).left >= subR.right - 0.5 && r(b).bottom <= title.top + 0.5) && Math.abs((r(acts).top + r(acts).bottom) / 2 - (subR.top + subR.bottom) / 2) <= 6 && title.left >= face.right,
+    height: Math.round(box.height * 2) / 2, width: Math.round(box.width), outside, cut, over,
     // One row: the face, then the words, then the answers, each beside the last, the answers within the words' and face's rows.
     row: buttons.length ? buttons.every((b) => r(b).left >= Math.max(...words.map((w) => r(w).right)) - 0.5) && title.left >= face.right
       && Math.abs((r(card.querySelector(".dgc-card-actions")).top + r(card.querySelector(".dgc-card-actions")).bottom) / 2 - (face.top + face.bottom) / 2) <= 2 : true,
@@ -106,7 +112,8 @@ for (const theme of THEMES) for (const width of WIDTHS) for (const scene of ["ne
         assert.deepEqual(c.over, [], `${c.key}: nothing is drawn over anything else`);
         assert.ok(c.subFirst && c.subOneLine, `${c.key}: where it is from and its age, on one small line over the sentence`);
         assert.ok(c.titleLines <= 2, `${c.key}: the sentence takes two lines at most`);
-        if (!c.mono) assert.ok(c.row, `${c.key}: one row: the face, the words, the answers at the right`);
+        if (!c.mono && !c.tight) assert.ok(c.row, `${c.key}: one row: the face, the words, the answers at the right`);
+        if (c.tight) assert.ok(c.tightRow, `${c.key}: the answers beside the small line, over the sentence at the card's whole width`);
       }
       assert.equal(await x.page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, "nothing runs off the side");
       assert.deepEqual(x.errors, []);

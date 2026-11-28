@@ -1485,8 +1485,46 @@
     if (style.getPropertyValue("--glass-top") !== top) style.setProperty("--glass-top", top);
     if (style.getPropertyValue("--glass-bottom") !== bottom) style.setProperty("--glass-bottom", bottom);
   }
-  const glassSizes = chatPlace === "home" && typeof ResizeObserver === "function" ? new ResizeObserver(glassRoom) : null;
+  // The tabs' words show only where they fit whole. The switch to icons is on the bar's own width (media/shared/tabs.css,
+  // under 280 px, measured in the font the tests pin); a wider font, a Mac's own, cut "Home 99+" up to 383 px (28 Nov).
+  // So from 280 px up the bar is measured with its words, and takes the icons (data-fit="icons") when a tab's words
+  // reach more than 1.5 px past it on either side (into the gap and the bar's padding, never under a neighbour or the
+  // bar's edge). Measured before the frame is painted: the words are never seen cut. Home's number on its icon ends
+  // 3 px or more before Work's icon whatever the font: it moves left along its icon's corner by what it lacks.
+  function fitSideTabs() {
+    const nav = $("side-tabs"), home = $("side-tab-home"), count = $("side-tab-home-count");
+    if (chatPlace !== "home" || !nav || nav.hidden || !nav.clientWidth || !home) return;
+    const tabs = [...nav.querySelectorAll(".dgc-tab:not([hidden])")], word = home.querySelector(".dgc-tab-word");
+    if (count?.style.translate) count.style.removeProperty("translate");
+    if (nav.dataset.fit) delete nav.dataset.fit;
+    if (word && getComputedStyle(word).position !== "absolute") {          // words, by the bar's width: do they fit?
+      const cut = () => tabs.some((tab) => {
+        const st = getComputedStyle(tab), parts = [...tab.children].filter((c) => c.getClientRects().length && getComputedStyle(c).position !== "absolute");
+        const need = parts.reduce((sum, c) => sum + c.getBoundingClientRect().width, 0) + (parseFloat(st.columnGap) || 0) * Math.max(0, parts.length - 1);
+        return need > tab.clientWidth + 3;
+      });
+      if (!cut()) return;
+      // First each tab as wide as its words, as under 370 px ("snug"), so a dragged side bar goes from words to icons
+      // once, and never back to words a little narrower.
+      nav.dataset.fit = "snug";
+      if (!cut()) return;
+      nav.dataset.fit = "icons";
+    }
+    const icon = home.querySelector(".dgc-tab-icon"), next = $("side-tab-work")?.querySelector(".dgc-tab-icon");
+    if (!count || count.hidden || !icon || !next) return;
+    const n = count.getBoundingClientRect(), i = icon.getBoundingClientRect(), short = n.right - (next.getBoundingClientRect().left - 3.25);
+    if (short <= 0) return;
+    // (No further than keeps it on its icon's upper right corner, and inside Home's tab.)
+    const room = Math.min(n.right - (i.right - 1), (n.left + n.right - i.left - i.right) / 2, n.left - home.getBoundingClientRect().left) - 0.25;
+    const by = Math.min(short, room);
+    if (by > 0) count.style.translate = `${-Math.round(by * 100) / 100}px 0`;
+  }
+  const glassSizes = chatPlace === "home" && typeof ResizeObserver === "function" ? new ResizeObserver(() => { fitSideTabs(); glassRoom(); }) : null;
   if ($("side-tabs")) glassSizes?.observe($("side-tabs"));
+  if (chatPlace === "home") document.fonts?.ready?.then(fitSideTabs);
+  // (Home's number, however it changes, is measured again: a longer one can need the icons, or a nudge.)
+  if (chatPlace === "home" && $("side-tab-home-count") && typeof MutationObserver === "function")
+    new MutationObserver(fitSideTabs).observe($("side-tab-home-count"), { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["hidden", "data-news-only"] });
   // The wheel over either bar scrolls the page that lies under it (the bars themselves take the pointer, so a click on
   // the glass never reaches a row blurred beneath it). Ctrl+wheel is the editor's zoom, left alone.
   function glassWheel(e) {
@@ -13410,7 +13448,7 @@ function permissionChoices(ev) {
       // The side bar's Pips tab wears the same face after its name (the other tabs are names only): decoration, so
       // the tab is still named "Pips". It breathes and blinks, and keeps still under reduced motion (the renderer's own).
       const tabFace = document.querySelector("#side-tab-pips .dgc-tab-face");
-      if (tabFace) { tabFace.innerHTML = plush.markup({ index: 0, name: "Core" }, "idle", "side-tab-pips-core", { includeStyles: false }); plush.mount(tabFace); }
+      if (tabFace) { tabFace.innerHTML = plush.markup({ index: 0, name: "Core" }, "idle", "side-tab-pips-core", { includeStyles: false }); plush.mount(tabFace); fitSideTabs(); }
       plush.mount(log);   // the Pips' faces in the chat (report cards) breathe, blink and look at the pointer too
       plush.mount($("agent-map")); // a Pip fixing through a specialist appears beside that agent in the map
     } catch { face.replaceChildren(); }

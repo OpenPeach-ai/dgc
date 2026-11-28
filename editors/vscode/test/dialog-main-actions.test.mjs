@@ -1,7 +1,9 @@
 // No dialog of DGC's own cuts its main action (reported 11 Nov: the Auto-mode dialog read "Enable A…" in the 104 px box).
 // A dialog's main action that carries a mark, or whose words do not fit the button's box, takes the shared wide size
 // (152 px; media/shared/tokens.css, "The button"): by its own rule where the words are fixed (Enable Auto, Delete
-// permanently, Save and connect), and by src/buttonFit.js where they vary (a Pip's dialogs, Settings' dialogs).
+// permanently, Save and connect), and by src/buttonFit.js where they vary (a Pip's dialogs, Settings' dialogs). Words
+// that fit not even the wide size, in a font wider than the pinned one (a Mac's own: "Reject them and archive" was cut
+// at 152 px, 28 Nov; in the pinned font it was 0.2 px too wide, an ellipsis no one saw), grow the button to them (.fit).
 // Measured in real Chromium, dark, light and high contrast:
 //   - Work: the Auto-mode dialog and the goal dialog, on Work's real page
 //   - a Pip's dialogs: Archive with changes waiting ("Reject them and archive"), in the real client (dark and light, the
@@ -35,10 +37,12 @@ after(async () => { await browser?.close(); });
 /** Each button matching `selector`: its words, whether they are cut or wrapped, its box, and whether it is filled. */
 const actions = (page, selector, shadow = "") => page.evaluate(([sel, host]) => { const doc = host ? document.querySelector(host).shadowRoot : document;
   return [...doc.querySelectorAll(sel)].filter((b) => b.getBoundingClientRect().width > 0).map((b) => { const s = getComputedStyle(b), r = b.getBoundingClientRect(), fill = s.backgroundColor;
-    return { word: b.textContent.trim().replace(/\s+/g, " "), cut: b.scrollWidth > b.clientWidth + 1, oneLine: s.whiteSpace === "nowrap" && Math.round(r.height) <= 28, width: Math.round(r.width), height: Math.round(r.height),
+    return { word: b.textContent.trim().replace(/\s+/g, " "), cut: b.scrollWidth > b.clientWidth + 1, fit: b.classList.contains("fit"), oneLine: s.whiteSpace === "nowrap" && Math.round(r.height) <= 28, width: Math.round(r.width), height: Math.round(r.height),
       filled: !/rgba\(0, 0, 0, 0\)|transparent/.test(fill), inside: r.left >= 0 && r.right <= document.documentElement.clientWidth + 0.5 }; }); }, [selector, shadow]);
 const whole = (list, where) => { for (const b of list) { assert.equal(b.cut, false, `${where}: “${b.word}” is whole, not cut (${b.width} px)`); assert.ok(b.oneLine && b.inside, `${where}: “${b.word}” is one line, inside the dialog`);
-  assert.ok([104, 152].includes(b.width) && b.height === 28, `${where}: “${b.word}” is the button's own box, or the one wide size (${b.width}x${b.height})`); } };
+  assert.ok(([104, 152].includes(b.width) || (b.fit && b.width > 152)) && b.height === 28, `${where}: “${b.word}” is the button's own box, the one wide size, or grown to its words (${b.width}x${b.height})`); } };
+/** The main action at the wide size, or grown past it only where its words need it (.fit). */
+const wideOrGrown = (b) => b.width === 152 || (b.fit && b.width > 152);
 
 for (const theme of ["dark-modern", "light-modern", "hc"]) for (const width of [300, 700]) {
   test(`Work, ${theme} ${width}px: the Auto-mode dialog's and the goal dialog's main actions read whole`, async (t) => {
@@ -76,7 +80,7 @@ for (const theme of ["dark", "light"]) for (const width of [300, 700]) {
       await x.p.waitForSelector("#archive-pip"); await x.p.evaluate(() => (window.__pipsRoot || document).querySelector("#archive-pip").click());
       await x.p.waitForSelector("#review-root .dialog #review-confirm"); await x.p.waitForTimeout(300);
       const list = await actions(x.p, "#review-root .dialog .actions button", "#pips-host");
-      assert.deepEqual(list.map((b) => [b.word, b.width]), [["Cancel", 104], ["Reject them and archive", 152]]);
+      assert.deepEqual(list.map((b) => [b.word, b.width === 104 ? 104 : wideOrGrown(b) ? "wide" : b.width]), [["Cancel", 104], ["Reject them and archive", "wide"]]);
       whole(list, "Archive");
       assert.deepEqual(x.errors, []);
     } finally { await x.close(); }
@@ -111,7 +115,7 @@ for (const theme of ["dark", "light", "hc"]) {
       const list = await actions(p, "[data-confirm]");
       assert.equal(list.length, CONFIRMS.length);
       whole(list, "a Pip's dialog");
-      assert.ok(list.some((b) => b.width === 152) && list.some((b) => b.width === 104), "short words keep the box; long ones take the wide size");
+      assert.ok(list.some((b) => wideOrGrown(b)) && list.some((b) => b.width === 104), "short words keep the box; long ones take the wide size");
     } finally { await p.close(); }
   });
 

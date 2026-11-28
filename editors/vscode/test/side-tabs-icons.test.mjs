@@ -3,7 +3,10 @@
 //   - from 280 px up the five tabs are words: Home, Work, Chat, Library, Pips (700 and 300 px), and no icon is drawn
 //     (240 px with four tabs; Library, the fifth since 15 Nov, needs the room)
 //   - under 280 px each tab is an icon alone: a house, a briefcase, two speech bubbles, the Core Pip's face on Pips, books
-//   - the switch is on the tab bar's own width (a container query), a little before the words would be cut
+//   - the switch is on the tab bar's own width (a container query), a little before the words would be cut; in a font
+//     wider than the pinned one (a Mac's own: "Home 99+" was cut up to 383 px, 28 Nov) the page measures the words from
+//     280 px up and shows the icons wherever they would be cut (media/main.js fitSideTabs): the exact forms by width
+//     are held in the pinned font, and in every font nothing is cut and under 280 px they are icons
 //   - nothing is cut at any width from 170 px (the narrowest side bar) to 700 px, with one waiting thing or with "99+"
 //   - each icon tab keeps its name for a screen reader (the word is still there, unseen) and its tooltip
 //   - Home's number stays a number, small, on its icon's upper right corner, never near Work's icon
@@ -13,6 +16,7 @@
 //   - forced colours: the icons are in the system's colours, the tab you are on in Highlight
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import { PINNED_FONT } from "./support/font.mjs";
 import { openDock } from "./support/dock-scene.mjs";
 
 let chromium;
@@ -181,11 +185,15 @@ test("170 to 700 px, every pixel: nothing is cut, words from 280 px up and icons
       if (number) await x.page.evaluate((text) => { document.getElementById("side-tab-home-count").textContent = text; }, number);
       for (let width = 700; width >= 170; width--) {
         await x.page.setViewportSize({ width, height: 600 });
-        const bar = await barNow(x.page), want = width >= WORDS_FROM ? "words" : "icons";
+        // (What is drawn: one frame on, after the page has measured the bar, as it does before every frame it paints.)
+        await x.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0))));
+        // (In a wider font, from 280 px up either form is right: words where they fit, icons where they would be cut.)
+        const bar = await barNow(x.page), want = width < WORDS_FROM ? "icons" : PINNED_FONT || width === 700 ? "words" : form(bar);
         if (form(bar) !== want) wrong.push(`${width}px (${number || "one digit"}): ${form(bar)}, not ${want}`);
         // ("99+" in a word tab reaches 1.1 px past Home's own tab from 300 to 304 px, into the bar's 3 px of padding,
         // as it did before the icons: it is whole, inside the bar, and 3 px or more from Work.)
-        for (const cut of cuts(bar, number === "99+" && want === "words" ? 1.5 : 0.5)) wrong.push(`${width}px (${number || "one digit"}): ${cut}`);
+        // (The page lets words reach 1.5 px past their tab on either side before it takes the icons: in a wider font any word may.)
+        for (const cut of cuts(bar, want === "words" && (number === "99+" || !PINNED_FONT) ? 1.5 : 0.5)) wrong.push(`${width}px (${number || "one digit"}): ${cut}`);
         if (wrong.length > 12) break;
       }
     }
@@ -269,7 +277,8 @@ test("the bar is the same height in both forms, the page keeps the same room und
         seen.push({ width, form: form(bar), nav: bar.nav.height, navTop: bar.nav.top, bar: bar.bar.height, barTop: bar.bar.top, tabs: [...new Set(bar.tabs.map((tab) => tab.box.height))], tabTop: [...new Set(bar.tabs.map((tab) => tab.box.top))], glass: bar.glassTop,
           lit: bar.tabs.filter((tab) => tab.glow > 0 || tab.ground !== "rgba(0, 0, 0, 0)").map((tab) => tab.id), chosen: bar.tabs.filter((tab) => tab.selected).map((tab) => tab.id) });
       }
-      assert.deepEqual(seen.map((s) => s.form), ["words", "words", "words", "icons", "icons", "icons", "icons", "words"], `${view}: the forms`);
+      if (PINNED_FONT) assert.deepEqual(seen.map((s) => s.form), ["words", "words", "words", "icons", "icons", "icons", "icons", "words"], `${view}: the forms`);
+      else assert.deepEqual(seen.map((s) => (s.width < WORDS_FROM ? s.form : s.width === 700 ? s.form : "either")), ["words", "either", "either", "icons", "icons", "icons", "icons", "either"], `${view}: the forms, in a wider font`);
       const first = seen[0];
       assert.ok(first.nav > 30 && first.bar === 36 && first.tabs.length === 1 && first.tabs[0] === 30, `${view}: a 36 px bar of 30 px tabs (${first.bar}, ${first.tabs})`);
       for (const s of seen) {
