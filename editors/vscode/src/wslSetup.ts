@@ -129,7 +129,11 @@ async function setUp(distro: string, log: vscode.OutputChannel): Promise<boolean
 
 /** The distro's clock in the editor's zone (wslHost.ts ZONE_SCRIPT). A Pips runner already running takes it at its
  *  next start; DGC started from here has it at once (TZ, wslHost.ts launch). Never stops DGC from starting. */
-async function keepZone(run: ReturnType<typeof runWsl>, distro: string, log: vscode.OutputChannel): Promise<void> {
+export function keepWslZone(distro: string, log: { appendLine(text: string): void }): Promise<void> {
+  return keepZone(runWsl(), distro, log);
+}
+
+async function keepZone(run: ReturnType<typeof runWsl>, distro: string, log: { appendLine(text: string): void }): Promise<void> {
   const zone = editorZone();
   if (!zone) { return; }
   try {

@@ -7,7 +7,7 @@ import { Artifacts, ArtifactNotice } from "./artifacts";
 import { checkForExtensionUpdates } from "./extensionupdate";
 import { resolveDgcExecutable } from "./configuration";
 import { heldCliTerminalOptions, updateCliWithProgress } from "./cliupdate";
-import { wslCli } from "./wslSetup";
+import { hiddenWslDistro, keepWslZone, wslCli } from "./wslSetup";
 import { setEditorEnv } from "./backend";
 import { notesOf } from "./notes";
 import { NoteTabs, notesEnv } from "./notesTab";
@@ -24,6 +24,8 @@ export function activate(context: vscode.ExtensionContext): void | object {
   setEditorEnv({ DGC_EDITOR_REMOTE: vscode.env?.remoteName || undefined, DGC_EDITOR_WINDOW: vscode.env?.sessionId || undefined });
   // (A download's Save dialog starts in the folder of the last one: src/download.ts.)
   rememberDownloadsIn(context.globalState);
+  // On Windows: DGC's distro keeps this editor's time zone (a Pip's routine at its hour; src/wslSetup.ts). Never waits.
+  { const distro = hiddenWslDistro(); if (distro) { void keepWslZone(distro, { appendLine: (text) => console.log(text) }); } }
   // A link's preview card keeps what it read for a day in the extension's own folder (src/linkPreview.ts).
   try { useLinkPreviewFolder(vscode.Uri.joinPath(context.globalStorageUri, "link-previews").fsPath); } catch { /* in memory only */ }
   const provider = new DgcViewProvider(context);
