@@ -254,7 +254,8 @@ class PipBackgroundCommands(unittest.TestCase):
         import time
         job = self.desk.start_background(self.root, "for i in 1 2 3; do echo line $i; done; sleep 30", "pip",
                                          expect_minutes=5, meta={"pip_id": "pip_x", "run_id": "run_y"})
-        self.assertTrue(self.wait(lambda: self.desk._live_tail(job["id"])), "its output is there as it runs")
+        self.assertTrue(self.wait(lambda: "line 3" in "\n".join(self.desk._live_tail(job["id"]) or [])),
+                        "its output is there as it runs")
         self.assertEqual(self.desk.check_ins_due(now=time.time() + 60), [])
         [item] = self.desk.check_ins_due(now=time.time() + 5 * 60 + 1)
         self.assertEqual((item["job"], item["meta"]), (job["id"], {"pip_id": "pip_x", "run_id": "run_y"}))
