@@ -101,8 +101,9 @@ version. Ensure required CI and CodeQL checks are green and the source branch is
    When the release job fails on a check that passed on the commit's own CI run and the workflow
    can't be dispatched again, the release is published by hand from the same tag with the files the
    promotion built: the same archive, checksum, SBOM and `provenance.json`, but no GitHub
-   attestation. Add its version to the attestation sentences in `SECURITY.md`, `README.md` and the
-   website's security page.
+   attestation. Add its version to the attestation sentences in `SECURITY.md` and `README.md`; the
+   website's security page names no version and links to `SECURITY.md`. When a release does carry an
+   attestation, make it the "latest that has one" there.
 4. The local promotion binding deliberately permits an unpublished tagged source commit; deployment
    and tagged-release gates additionally require that source on public `origin/main`. Deployment is a
    separate final action: `DGC_ENV_FILE=/path/to/private.env scripts/deploy-site.sh`. The script

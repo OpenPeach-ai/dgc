@@ -54,5 +54,5 @@ python3 -m venv .venv && .venv/bin/pip install -e .
 
 See `docs/RELEASING.md`. Releases come from clean, reviewed Git commits and the tag workflow builds
 the exact archive and attests it. A release published by hand instead has no attestation: say so in
-`SECURITY.md`, `README.md` and the website's security page. Never force-push `main`, publish a working-tree snapshot, or rebuild
+`SECURITY.md` and `README.md` (the website's security page links to `SECURITY.md`). Never force-push `main`, publish a working-tree snapshot, or rebuild
 different bytes for different channels.
