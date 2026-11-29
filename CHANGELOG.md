@@ -4,6 +4,25 @@ Release notes for the `dgc` command-line tool and `dgc serve`. The VS Code exten
 [changelog](editors/vscode/CHANGELOG.md), and so does the SDK ([sdk/CHANGELOG.md](sdk/CHANGELOG.md)).
 Earlier releases are listed at <https://vibedgc.com/changelog>.
 
+## 0.52.3 — 2026-11-29
+
+- **Pips draw cards in their chat.** Asked to put an audit or a status in a card, a Pip on a local or API model answered
+  with its question buttons or a checklist, or said it had no card tool: only Pips on Claude Code or Codex were told
+  cards exist. Every Pip's chat in the editor now draws them, and a choice on the card sends your next request to it.
+- **A Pip's Terminal keeps careful mode's rule.** At Approve for me or Do it all its Terminal reaches a public site it
+  hasn't used yet, as its browser does, and keeps it on its record. At Ask a site its Terminal was refused is an Allow
+  card in the chat, and the Pip says it was careful mode: before, it got a bare "403 Forbidden" and said the network
+  blocked GitHub and PyPI. Sites a tool needs together (pypi.org with pythonhosted.org, github.com with
+  githubusercontent.com) share one card.
+- **Saves in a long session are fast.** Every save redacted the whole conversation again: in a 118 MB session a goal's
+  Clear spent over two seconds on it, and every turn's end paid the same. A save after the first now takes a fraction
+  of a second.
+- **Open here can't take a chat another window still holds.** Where no chat lock can be made, reading another window's
+  note while it was being rewritten could miss it, so Open here took the chat and that window never heard it had moved.
+  The note is read again.
+- **serve.log says what was slow.** A command that took two seconds or more leaves one line: its kind, how long it
+  waited for the command ahead of it, and how long it ran.
+
 ## 0.52.2 — 2026-11-29
 
 - **On Windows, a session works in the folder you chose.** A folder under your Windows home that isn't in Git widened

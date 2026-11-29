@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.36.3 — 2026-11-29
+
+- **A goal's Clear says it's working, not "timed out".** In a long session a Clear or Pause can take seconds; the panel
+  gave up at 10 seconds and said "DGC timed out waiting for goal_changed" for a Clear that then worked. Clear shows a
+  spinner and both goal buttons wait until DGC answers; only a real refusal is said.
+- **New session's buttons stay side by side** in a narrow side bar. At 285 px Cancel sat over Start session.
+- **A Pip's chat never slides away as a whole.** Its box could be scrolled from code, taking its header with it; now
+  only its messages scroll.
+- **Careful mode's Terminal cards say so**: "Let the Pip's Terminal reach pypi.org?", with the command, and "Reach
+  pypi.org from its Terminal" once answered (see the CLI changelog). This extension needs CLI 0.52.3 or newer.
+
 ## 0.36.2 — 2026-11-29
 
 - **Words are whole in any font.** A Mac's own font is wider than the one DGC was sized in: "Reject them and archive"
