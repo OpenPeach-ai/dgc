@@ -708,6 +708,12 @@ export function windowFocused(): boolean {
   try { return vscode.window.state?.focused !== false; } catch { return true; }
 }
 
+/** How long a goal's set/pause/clear waits for DGC's goal_changed. A long session's save, a wake turn yielding (up to
+ * 10 s on its own) and commands ahead of it can take more than 10 s; the panel used to give up at 10 s and say "DGC
+ * timed out waiting for goal_changed" for a Clear that then worked (reported 29 Nov). A refusal or an exit still ends
+ * the wait at once, and the goal bar shows the change is under way. */
+const GOAL_STATE_WAIT_MS = 120000;
+
 export class DgcViewProvider implements vscode.WebviewViewProvider {
   private view?: vscode.WebviewView;
   private viewType = "dgc.chat";   // the container the chat currently lives in
@@ -3697,7 +3703,7 @@ export class DgcViewProvider implements vscode.WebviewViewProvider {
       await this.requestState(be, "goal", {
         type: "set_goal", text: objective, status: "active", replace: true,
         ...(tokenBudget !== undefined ? { token_budget: tokenBudget } : {}),
-      }, "goal_changed", 10000);
+      }, "goal_changed", GOAL_STATE_WAIT_MS);
     } catch (err: any) {
       reject(err?.message || "DGC could not start the goal.");
       return;
@@ -3746,7 +3752,7 @@ export class DgcViewProvider implements vscode.WebviewViewProvider {
       await this.requestState(be, "goal", {
         type: "set_goal", text: objective, status,
         ...(tokenBudget !== undefined ? { token_budget: tokenBudget } : {}),
-      }, "goal_changed", 10000);
+      }, "goal_changed", GOAL_STATE_WAIT_MS);
       this.post({ type: "goal_edit_state", state: "saved" });
       if (resume) { await this.resumeGoal(objective); }
     } catch (err: any) {
@@ -3763,11 +3769,13 @@ export class DgcViewProvider implements vscode.WebviewViewProvider {
 
   private async pauseGoal(): Promise<void> {
     const be = this.ensureBackend();
+    this.post({ type: "goal_control_state", state: "pending", action: "pause" });
     try {
       await this.stopActiveTurn(be);
       await this.requestState(be, "goal", {
         type: "set_goal", status: "paused",
-      }, "goal_changed", 10000);
+      }, "goal_changed", GOAL_STATE_WAIT_MS);
+      this.post({ type: "goal_control_state", state: "done" });
     } catch (err: any) {
       this.post({ type: "goal_control_state", state: "error",
                   error: err?.message || "DGC could not pause the goal." });
@@ -3807,11 +3815,13 @@ export class DgcViewProvider implements vscode.WebviewViewProvider {
 
   private async clearGoal(): Promise<void> {
     const be = this.ensureBackend();
+    this.post({ type: "goal_control_state", state: "pending", action: "clear" });
     try {
       await this.stopActiveTurn(be);
       await this.requestState(be, "goal", {
         type: "set_goal", text: "", status: "none",
-      }, "goal_changed", 10000);
+      }, "goal_changed", GOAL_STATE_WAIT_MS);
+      this.post({ type: "goal_control_state", state: "done" });
     } catch (err: any) {
       this.post({ type: "goal_control_state", state: "error",
                   error: err?.message || "DGC could not clear the goal." });

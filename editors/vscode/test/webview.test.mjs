@@ -2989,6 +2989,28 @@ test("backend-driven slash menu routes goal/plan/artifact/skill/hook/handoff com
   assert.ok([...doc.querySelectorAll(".history-pages .sys")].some(n=>n.textContent==="Goal updated. Continuing with the revised objective."));
   doc.getElementById("goal-clear").click();
   assert.equal(posted.filter((m) => m.type === "clearGoal").length, 1);
+  // While DGC answers it (in a long session it takes seconds: 29 Nov, a red "timed out" line for a Clear that then
+  // worked): the spinner in Clear's place, both buttons busy, and a second click sends nothing.
+  send({ type: "goal_control_state", state: "pending", action: "clear" });
+  assert.equal(doc.getElementById("goal-clear").disabled, true);
+  assert.equal(doc.getElementById("goal-clear").getAttribute("aria-label"), "Clearing the goal");
+  assert.equal(doc.getElementById("goal-clear").getAttribute("aria-busy"), "true");
+  assert.match(doc.querySelector("#goal-clear .codicon").className, /codicon-loading codicon-modifier-spin/);
+  assert.equal(doc.getElementById("goal-toggle").disabled, true);
+  doc.getElementById("goal-clear").click();
+  assert.equal(posted.filter((m) => m.type === "clearGoal").length, 1, "a second click while it is on its way sends nothing");
+  send({ type: "goal_control_state", state: "done" });
+  assert.equal(doc.getElementById("goal-clear").disabled, false);
+  assert.equal(doc.getElementById("goal-clear").getAttribute("aria-label"), "Clear goal");
+  assert.equal(doc.getElementById("goal-clear").hasAttribute("aria-busy"), false);
+  assert.match(doc.querySelector("#goal-clear .codicon").className, /codicon-trash/);
+  assert.equal(doc.getElementById("goal-toggle").disabled, false);
+  assert.equal(doc.getElementById("goal-toggle").getAttribute("aria-label"), "Resume goal", "the toggle says what it does again");
+  send({ type: "goal_control_state", state: "pending", action: "pause" });
+  assert.equal(doc.getElementById("goal-toggle").getAttribute("aria-label"), "Pausing the goal");
+  send({ type: "goal_control_state", state: "error", error: "DGC rejected set_goal" });
+  assert.equal(doc.getElementById("goal-toggle").disabled, false);
+  assert.ok([...doc.querySelectorAll(".sys")].some((n) => n.textContent.includes("DGC rejected set_goal")), "a real failure is still said");
   send({ type: "chat_changes", total: 2, additions: 7, deletions: 3, files: [
     { id: "opaque-change", path: "src/a.ts", additions: 5, deletions: 3 },
     { path: "src/new.ts", additions: 0, deletions: 0, counted: false, error: "Preview limit", untracked: true },

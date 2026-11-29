@@ -9985,7 +9985,12 @@ class Backend:
                         if self._busy() else f"Thinking: {_think_words(shown)}"))
         elif t == "set_goal":
             if self._busy():
+                yielding = time.monotonic()
                 self._yield_wake_turn()     # as start_goal: a wake turn yields, real work stays live
+                waited = time.monotonic() - yielding
+                note = getattr(self, "serve_note", None)
+                if waited >= 1.0 and callable(note):
+                    note(f"set_goal waited {waited:.1f}s for the turn worker to finish (a wake turn yielding)")
             with self._turn_state_lock():
                 status = str(cmd.get("status") or "active")
                 text = str(cmd.get("text") or "")
@@ -12124,6 +12129,19 @@ def _parent_status(parent_pid: int) -> tuple[str, int]:
     return "alive", now_parent
 
 
+SLOW_COMMAND_S = 2.0
+
+
+def _note_slow_command(handle, kind: str, arrived: float, ran: float) -> None:
+    """A command that took SLOW_COMMAND_S or longer, said in serve.log: its type only, how long it waited for the command
+    ahead of it, and how long it ran. A goal's Clear that took over 10 s on a long session left no trace of why
+    (reported 29 Nov); this is the trace."""
+    done = time.monotonic()
+    if done - arrived >= SLOW_COMMAND_S:
+        _log_crash(handle, f"slow command {kind!r}: {done - arrived:.1f}s "
+                           f"({ran - arrived:.1f}s waiting for the command before it, {done - ran:.1f}s running)")
+
+
 def _log_crash(handle, label: str, exc: BaseException | None = None) -> None:
     if handle is None:
         return
@@ -13158,6 +13176,7 @@ def serve(config: Config) -> None:
         host.attach_liveness(liveness)
         host.command_failed = lambda cmd, exc: _log_crash(
             crash_log, f"command {cmd.get('type', '?')!r} failed", exc)
+        host.serve_note = lambda line: _log_crash(crash_log, str(line)[:300])   # a slow step's own word (set_goal)
         liveness.start()
         for line, frame_problem in _reading(_command_lines(command_stream, pipe_watch)):
             if not board.is_current(board.stdio):
@@ -13179,8 +13198,10 @@ def serve(config: Config) -> None:
             commands += 1
             liveness.saw_command()
             last_command = str(cmd.get("type", "?"))[:64]   # a log line, not a payload channel
+            arrived = ran = time.monotonic()
             try:
                 with board.dispatch_lock:
+                    ran = time.monotonic()
                     if not board.command(board.stdio, cmd):
                         host.dispatch(cmd)
             except (_Shutdown, serve_detach._ShutdownRequested):
@@ -13195,6 +13216,7 @@ def serve(config: Config) -> None:
                 host.em.emit("error", message=f"Command '{cmd.get('type', '?')}' failed — {detail}")
                 sys.stderr.write(traceback.format_exc())    # full trace → the extension's stderr channel
                 _log_crash(crash_log, f"command {cmd.get('type', '?')!r} failed", e)
+            _note_slow_command(crash_log, last_command, arrived, ran)
             if reading["wake"]:
                 reading["wake"] = False
                 raise _ReadEnded()

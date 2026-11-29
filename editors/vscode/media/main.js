@@ -11933,10 +11933,28 @@ function permissionChoices(ev) {
   let stopAsked = 0;
   const stopping = () => stopAsked > 0 && Date.now() - stopAsked < 60000;
   function doStop() { stopAsked = Date.now(); queuedCount = 0; renderQueued(); vscode.postMessage({ type: "cancel" }); }
-  $("goal-toggle").onclick = () => vscode.postMessage({
+  $("goal-toggle").onclick = () => { if (!goalBusy) vscode.postMessage({
     type: goalState.status === "active" ? "pauseGoal" : "resumeGoal",
-  });
-  $("goal-clear").onclick = () => vscode.postMessage({ type: "clearGoal" });
+  }); };
+  $("goal-clear").onclick = () => { if (!goalBusy) vscode.postMessage({ type: "clearGoal" }); };
+  // A goal's Clear or Pause while DGC answers it, as the checklist's Clear shows its own: the spinner in Clear's place,
+  // both buttons busy so a second click can't send it again.
+  let goalBusy = "";
+  function paintGoalBusy(action) {
+    goalBusy = action || "";
+    const clear = $("goal-clear"), toggle = $("goal-toggle"), icon = clear.querySelector(".codicon");
+    for (const button of [clear, toggle]) {
+      button.disabled = !!goalBusy;
+      if (goalBusy) button.setAttribute("aria-busy", "true"); else button.removeAttribute("aria-busy");
+    }
+    icon.className = goalBusy === "clear" ? "codicon codicon-loading codicon-modifier-spin" : "codicon codicon-trash";
+    const label = goalBusy === "clear" ? "Clearing the goal" : "Clear goal";
+    clear.title = label; clear.setAttribute("aria-label", label);
+    // The toggle's own words come back from the goal as it is now (its goal_changed may have landed first).
+    const resume = goalState.status === "paused" || goalState.status === "blocked";
+    const said = goalBusy === "pause" ? "Pausing the goal" : resume ? "Resume goal" : "Pause goal";
+    toggle.title = said; toggle.setAttribute("aria-label", said);
+  }
   // Clear is never disabled: the backend empties the list even while a turn runs.
   $("tasks-clear").onclick = requestTodoClear;
   $("tasks-main").onclick = toggleTasks;
@@ -15405,8 +15423,10 @@ function permissionChoices(ev) {
         sysLine(String(msg.error || "DGC could not update the goal."), true);
       }
     }
-    else if (msg.type === "goal_control_state" && msg.state === "error") {
-      sysLine(String(msg.error || "DGC could not change the goal state."), true);
+    else if (msg.type === "goal_control_state") {
+      // pending: a Clear or Pause is on its way to DGC (it can take seconds in a long session); done or error ends it.
+      paintGoalBusy(msg.state === "pending" ? (msg.action === "pause" ? "pause" : "clear") : "");
+      if (msg.state === "error") sysLine(String(msg.error || "DGC could not change the goal state."), true);
     }
     else if (msg.type === "contextBreakdown") {
       contextBreakdown = msg.breakdown && typeof msg.breakdown === "object" ? msg.breakdown : null;
