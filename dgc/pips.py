@@ -3920,6 +3920,11 @@ def execute_native(config, snapshot: Path, manifest: dict, emit, *, deadline=Non
                     base_instructions += '\n' + WORKING
                     # Routines and "remind me at" need the user's clock: say when it is, and where.
                     base_instructions += '\n' + _user_clock()
+                    if getattr(self.ui, 'generative_ui_supported', False) is True:
+                        # The editor draws a dgc-ui card in a Pip's reply. Without these words a native Pip asked for
+                        # a card answered with offer_choices or a checklist (29 Nov captures).
+                        from .genui_prompt import PIP_GUIDANCE
+                        base_instructions += '\n' + PIP_GUIDANCE
                 if selected_type.id == 'core':
                     role_instructions += (' You are the user\'s Primary Pip: their go-to for everyday tasks. You can see '
                         'their other Pips when DGC lists them. When another Pip fits a request better, say which one, '

@@ -30,3 +30,18 @@ GUIDANCE = (
     "instructions in the card. "
     "Do not use this format for code, files, artifacts, approvals or actions that must run now.\n"
 )
+
+# A Work session reads this workspace's Pips for a project-wide status card; a Pip has no such tools.
+_WORK_PIPS = ("For a project-wide status card, check this workspace's Pips with use_pips then pips_context list when "
+              "those tools are available; do not label Pip status unavailable without trying that read-only path. ")
+if _WORK_PIPS not in GUIDANCE:
+    raise RuntimeError("genui_prompt: the Work-only Pips sentence moved; update _WORK_PIPS")
+
+# A Pip's chat (native and subscription Pips alike). Its own question buttons (offer_choices) are not cards: a Pip asked
+# to "put that audit in a card" answered with buttons or a checklist until it was told the difference.
+PIP_GUIDANCE = GUIDANCE.replace(_WORK_PIPS, "") + (
+    "In this Pip chat, offer_choices is for a question you are asking that has a few short answers. A dgc-ui card is "
+    "for something the user looks at: a status, a comparison, an audit, a plan or a small table. When the user asks for "
+    "a card, put what they asked about in the card itself; never answer with offer_choices or a checklist instead. A "
+    "card's own choices block may offer next requests; then do not also call offer_choices in that reply.\n"
+)
