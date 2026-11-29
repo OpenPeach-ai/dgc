@@ -118,6 +118,8 @@ test("Alt+Enter while a Pip answers queues above the box; the queue edits and dr
   await p.evaluate(() => { window.__active = null; window.__user.status = "succeeded"; window.__pipPoll(); });
   await p.waitForFunction(() => window.__sent.length === 1);
   assert.deepEqual(await p.evaluate(() => window.__sent), ["third"]);
+  // (Its row goes once the send is answered: a loaded machine read it a moment before, 29 Nov.)
+  await p.waitForFunction(() => document.querySelectorAll("#chat-queue .dgc-queue-text").length === 1, null, { timeout: 5000 }).catch(() => {});
   assert.deepEqual(await words(p), ["second"]);
   assert.deepEqual(errors, []);
   await context.close();

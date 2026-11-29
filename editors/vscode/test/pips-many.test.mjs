@@ -69,7 +69,10 @@ test('a thousand Pips: the most recent hundred, how many there are, Load more an
  assert.equal(x.requests('list_pips').at(-1).request.offset,100);
  assert.equal(x.d.querySelectorAll('.pip-row').length,200);
  const box=x.d.getElementById('pip-search');box.value='helper 012';box.dispatchEvent(new x.w.Event('input',{bubbles:true}));
- await new Promise(r=>setTimeout(r,300));await x.drain();
+ // (The search is asked a moment after the typing stops: on a loaded machine later than 300 ms, 29 Nov.)
+ const typed=Date.now();
+ while(x.requests('list_pips').at(-1)?.request.query!=='helper 012'&&Date.now()-typed<5000){await new Promise(r=>setTimeout(r,25));await x.drain();}
+ await x.drain();
  const searched=x.requests('list_pips').at(-1);assert.equal(searched.request.query,'helper 012');assert.equal(searched.request.offset,undefined);
  assert.equal(x.d.querySelectorAll('.pip-row').length,10);assert.match(x.d.querySelector('.pip-search-count').textContent,/10 found/);
  assert.equal(x.d.querySelector('.core-offer'),null,'no "Meet Core" while searching');
