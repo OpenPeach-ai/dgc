@@ -358,6 +358,11 @@ html[data-chat-place="tab"] #phead :is(#btn-pips, #chat-add-folder) { display:no
 .new-session-path[hidden] { display:none; }
 .new-session-buttons { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:var(--sp-2); padding:0 var(--sp-5) var(--sp-5); }
 @media (max-width: 480px) { .new-session-body { padding:var(--sp-4) var(--sp-4) var(--sp-3); } .new-session-buttons { padding:0 var(--sp-4) var(--sp-4); } }
+/* Its two buttons stay side by side in a narrow side bar (0.52.3: at 285 px Cancel sat over Start session). Each starts
+   at its own words and grows to the family's width (Start session the wide one), so a row too narrow for both widths
+   shares what it has, and one goes under the other only where their words alone don't fit side by side. */
+.new-session-buttons > button.act { flex:1 1 auto; width:auto; min-width:max-content; max-width:var(--btn-w); }
+.new-session-buttons > button.act.wide { width:auto; max-width:var(--btn-w-wide); }
 /* Install Google Chrome's dialog (DGC Browser, 18 Nov): New session's dialog and buttons, and where no password prompt can
    open, the one terminal line in a box of its own, scrolled sideways rather than cut. */
 .yb-install-line { display:block; box-sizing:border-box; align-self:stretch; max-width:100%; padding:6px 8px; border:1px solid var(--hair); border-radius:var(--btn-r, 6px);
