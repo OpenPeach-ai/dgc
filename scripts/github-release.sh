@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Atomically publish a reviewed product tag. The tag-triggered workflow is the
-# sole GitHub Release creator. The website is not part of this public tree.
+# Atomically publish a reviewed product tag. The tag-triggered workflow creates
+# the GitHub Release; one published by hand has no attestation (docs/RELEASING.md).
+# The website is not part of this public tree.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)

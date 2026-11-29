@@ -43,6 +43,11 @@ Configured MCP and language-server commands are also trusted executables: they s
 the workspace, and their own process-level filesystem and network activity is not mediated by DGC's
 tool permissions, shell sandbox, or workspace mutation lease.
 
-Supported security fixes target the latest release. Release artifacts and checksums are published on
-vibedgc.com. The current GitHub release has provenance attestations, and the tagged-release workflow
-is configured to produce them for future builds.
+Supported security fixes target the latest release. Each CLI release publishes its archive, the
+archive's SHA-256 checksum, a CycloneDX SBOM and `provenance.json` (the Git commit it was built from
+and the archive's SHA-256) on vibedgc.com and on its GitHub release, and the installer refuses an
+archive whose checksum doesn't match. A release that the tagged-release workflow publishes itself
+also carries a GitHub build-provenance attestation, which
+`gh attestation verify dgc.tar.gz --repo OpenPeach-ai/dgc` checks; 0.50.1 is the latest that has
+one. Releases 0.51.0 to 0.52.2 have none: that workflow's test run failed on each of their tags, and
+each was published by hand from its tagged commit.

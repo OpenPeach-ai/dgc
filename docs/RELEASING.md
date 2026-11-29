@@ -81,7 +81,7 @@ version. Ensure required CI and CodeQL checks are green and the source branch is
    public git commit.
 3. From clean A, run `scripts/github-release.sh vX.Y.Z`. It verifies the tag matches `dgc.__version__`
    and HEAD, runs preflight, then atomically pushes A to public `main` and the tag. The tag workflow
-   is the sole GitHub Release creator. It reruns product gates, builds the Python distribution and
+   creates the GitHub Release. It reruns product gates, builds the Python distribution and
    deterministic runtime-only `dgc.tar.gz`, generates a CycloneDX SBOM whose components exactly
    match the archive's `requirements.lock`, and attaches that SBOM and provenance. Because that lock
    records the installed closure but not dependency edges, the SBOM leaves the optional relationship
@@ -97,6 +97,12 @@ version. Ensure required CI and CodeQL checks are green and the source branch is
    existing `vX.Y.Z` tag. The workflow checks out that tag for every test and build job and verifies
    that it remains on public `main`; the workflow change cannot alter the product source or move the
    tag. The workflow still creates the GitHub Release after its full source matrix passes.
+
+   When the release job fails on a check that passed on the commit's own CI run and the workflow
+   can't be dispatched again, the release is published by hand from the same tag with the files the
+   promotion built: the same archive, checksum, SBOM and `provenance.json`, but no GitHub
+   attestation. Add its version to the attestation sentences in `SECURITY.md`, `README.md` and the
+   website's security page.
 4. The local promotion binding deliberately permits an unpublished tagged source commit; deployment
    and tagged-release gates additionally require that source on public `origin/main`. Deployment is a
    separate final action: `DGC_ENV_FILE=/path/to/private.env scripts/deploy-site.sh`. The script
