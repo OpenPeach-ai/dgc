@@ -1112,6 +1112,11 @@ def continue_after_computer(store, pip_id, action_id, summary, config):
         # shop.teeforge.pip-test.example, and it didn't load (three-asks test, 2026-10-20).
         page = str(summary.get("page") or "")
         again = f"open {page[:300]} again, the page you wanted" if page.startswith(("https://", "http://")) else "open it if it isn't open yet"
+        if summary.get("terminal") is True:
+            # A site its Terminal was refused in careful mode (0.52.3): the command, not a page, is what it does again.
+            command = str(summary.get("command") or "").strip()[:300]
+            again = (f"your Terminal may reach it now: run that command again: {command}" if command
+                     else "your Terminal may reach it now: run that command again")
         allowed = (f"you to visit {summary.get('site') or summary.get('host', 'that site')} ({again})" if summary["kind"] == "site"
                    else f"you to put that on {summary.get('host') or 'the page'}: {(summary.get('fields') or [{}])[0].get('value', '')}")
         return _owed_turn(store, pip_id, COMPUTER_ALLOWED.format(what=allowed[:400]), key, "local-computer", config, conversation)

@@ -142,3 +142,14 @@ test('a site\'s name in a card\'s words is one piece that never breaks, with its
  assert.equal(wordsHtml('Visit a.b?',{host:'a.b'},esc),'Visit a.b?','too short to need it');
  assert.equal(wordsHtml('x <i>',{host:'"><script>.example'},esc),'x &lt;i&gt;');
 });
+test('a site its Terminal was refused says so: the Terminal, the site whole, and that Allow runs the command again (0.52.3)',async()=>{
+ const {wordsHtml,carefulWords}=await import('../src/pipCareful.js');
+ const esc=s=>String(s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+ const s={kind:'site',site:'pypi.org',shown:'pypi.org',host:'pypi.org',terminal:true,command:'pip install mido'},w=carefulWords(s,'Music');
+ assert.equal(w[0],'Let Music’s Terminal reach pypi.org?');
+ assert.match(w[1],/^Careful mode stopped pypi\.org for a command Music ran in its Terminal\. Allow adds the site for good, for its Terminal and its browser, and it runs the command again\.$/);
+ assert.equal(w[2],'Allow this site');
+ assert.equal(wordsHtml(w[0],s,esc),'Let Music’s Terminal reach <span class="card-domain" title="pypi.org">pypi.org?</span>');
+ const browser=carefulWords({kind:'site',site:'pypi.org',shown:'pypi.org',host:'pypi.org'},'Music');
+ assert.equal(browser[0],'Let Music visit pypi.org?','a site its browser wanted reads as before');
+});

@@ -50,6 +50,10 @@ export function addressHtml(text, esc) {
 
 /** A careful-mode hold, in words: [title, what it is, confirm label]. Null for an ordinary held submit. */
 export function carefulWords(summary, pipName = 'The Pip') {
+  // A site its Terminal was refused (0.52.3): careful mode lets the Terminal reach only the sites you allowed, and a
+  // Pip told just "403 Forbidden" said the network blocked GitHub and PyPI (live, 29 Nov).
+  if (summary?.kind === 'site' && summary.terminal === true) return [`Let ${pipName}’s Terminal reach ${summary.site || summary.host}?`,
+    `Careful mode stopped ${summary.shown || summary.host} for a command ${pipName} ran in its Terminal. Allow adds the site for good, for its Terminal and its browser, and it runs the command again.`, 'Allow this site'];
   if (summary?.kind === 'site') return [`Let ${pipName} visit ${summary.site || summary.host}?`,
     `It hasn’t opened ${summary.shown || summary.host} for you before. Allow adds the site for good, and it opens it.`, 'Allow this site'];
   // Saved logins (API 56): it met a sign-in page and has no login for it. Saving one answers the card.
