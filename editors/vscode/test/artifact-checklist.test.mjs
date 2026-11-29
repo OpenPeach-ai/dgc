@@ -79,6 +79,8 @@ test("it looks like a checklist: a tick box and a status chip an item, what done
     assert.equal(await s.page.evaluate(() => document.getElementById("art-main").dataset.type), "checklist");
     assert.equal(await s.page.evaluate(() => !!document.querySelector("#art-mark .codicon-checklist")), true, "its own mark in the header");
     assert.match(await s.page.evaluate(() => document.getElementById("art-meta").textContent), /^Checklist·version 4/);
+    // (A picture is drawn once it is decoded: on a Mac it was read a moment before, 29 Nov. One never drawn still fails below.)
+    await s.page.waitForFunction(() => [...document.querySelectorAll(".ck-pic img")].every((img) => img.complete && img.naturalWidth > 0), null, { timeout: 5000 }).catch(() => {});
     const rows = await shown(s.page);
     assert.deepEqual(rows.map((r) => [r.id, r.title, r.chip, r.ticked]), [["c1", "Write the parser", "Done", "true"], ["c2", "Add the tests", "Building", "false"],
       ["c3", "Publish the package", "Needs you", "false"], ["c4", "Write the README", "Not started", "false"]]);
