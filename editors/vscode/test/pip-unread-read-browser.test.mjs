@@ -134,7 +134,10 @@ async function openHome({ state = STATE(), dismissed = "", width = 380, height =
       // A DGC from before Needs attention: it has no such command.
       if (m?.type === "pipsRequest" && m.request.type === "list_pip_attention" && S().noAttention) { setTimeout(() => window.dispatchEvent(new MessageEvent("message", { data: { type: "pipsReply", id: m.id, ok: false, error: { code: "unknown_command", message: "Unknown command." } } })), 2); return; }
       if (m?.type === "pipsRequest" && m.request.type === "mark_pip_read" && S().refuseRead) { setTimeout(() => window.dispatchEvent(new MessageEvent("message", { data: { type: "pipsReply", id: m.id, ok: false, error: { code: "busy", message: "Not now." } } })), 2); return; }
-      if (make) setTimeout(() => window.dispatchEvent(new MessageEvent("message", { data: { type: "pipsReply", id: m.id, ok: true, result: make(m.request) } })), 2);
+      // (A test can make one kind of answer slower, and count the answers given.)
+      if (make) setTimeout(() => { const result = make(m.request);
+        window.dispatchEvent(new MessageEvent("message", { data: { type: "pipsReply", id: m.id, ok: true, result } }));
+        (window.__answered ||= {})[m.request.type] = (window.__answered[m.request.type] || 0) + 1; }, S().delay?.[m.request.type] ?? 2);
     } });
     eval(mdjs + "\nglobalThis.DgcMarkdown = DgcMarkdown;");
     eval(mjs);
@@ -263,6 +266,27 @@ test("something new brings the card back with only the new count", async (t) => 
     assert.equal(await x.head(), "Pips · 1 new", "only the one that came after the dismiss");
     assert.deepEqual(await x.unreadRows(), [["Mail watch", "A third mail, from your bank."]]);
     assert.deepEqual((await x.cards())[0][3], ["1 new"], "its card says 1 new");
+    assert.deepEqual(x.errors, []);
+  } finally { await x.close(); }
+});
+
+// Clear's reads answered while Home was already reading your Pips asked for a read that never came: the Pip stayed off
+// Home with a new message until the next minute's look (a Mac, quicker, did this in the test above every time, 29 Nov).
+test("reads answered while Home is reading still bring a Pip's next message back at once", async (t) => {
+  if (skipOrFail(t)) return;
+  const x = await openHome();
+  try {
+    await x.page.waitForSelector('#home-hub [data-hub-act="read"]');
+    // Clear, and at once a look whose unread answers slowly: both reads are answered while it runs.
+    await x.page.evaluate(() => { window.__state.delay = { mark_pip_read: 60, list_pip_unread: 400 }; window.__answered = {};
+      document.querySelector("#home-hub .dgc-hub-clear").click();
+      window.dispatchEvent(new MessageEvent("message", { data: { type: "pipNewsRefresh" } })); });
+    await x.page.waitForFunction(() => window.__answered.mark_pip_read === 2);
+    assert.equal(await x.page.evaluate(() => window.__answered.list_pip_unread || 0), 0, "the look was still running");
+    await x.page.evaluate(([unread]) => { window.__state.unread["ws_" + "1".repeat(32)] = [unread]; }, [mailUnread(1, "A third mail, from your bank.", M3)]);
+    await x.page.waitForSelector('#home-hub [data-hub-act="read"]', { timeout: 5000 });
+    assert.equal(await x.head(), "Pips · 1 new");
+    assert.deepEqual(await x.unreadRows(), [["Mail watch", "A third mail, from your bank."]]);
     assert.deepEqual(x.errors, []);
   } finally { await x.close(); }
 });

@@ -56,6 +56,8 @@ export function mountHomePips(options) {
  const doc = options.document;
  const pending = new Map(), setTimer = options.setInterval || setInterval, clearTimer = options.clearInterval || clearInterval;
  let generation = 0, epoch = 0, sequence = 0, ready = false, loading = false, timer = null, disposed = false;
+ // A look asked for while one runs (a read answered, a refresh): it runs once more after, with what changed meanwhile.
+ let again = false;
  let listedAll = false, listedScopes = [];
  // What can be answered on a card, read with the list: a new Pip's setup (its digest, and when it runs) by its id, and a
  // held visit to a new site (its digest and address) by its action's id.
@@ -297,7 +299,8 @@ export function mountHomePips(options) {
   setups = readSetups; visits = readVisits_; paint();
  }
  async function load() {
-  if (disposed || !ready || loading) return;
+  if (disposed || !ready) return;
+  if (loading) { again = true; return; }
   const token = epoch; loading = true;
   try {
    const spaces = await request('list_workspaces');
@@ -371,13 +374,13 @@ export function mountHomePips(options) {
    partial = !!(value?.omitted_pips && last && (last.runs.failed || last.new_total));
    unreadable = false;
   } catch { if (token === epoch) { pips = null; unreadable = true; } }
-  finally { if (token === epoch) { loading = false; paint(); } }
+  finally { if (token === epoch) { loading = false; paint(); if (again) { again = false; void load(); } } }
  }
  function receive(message) {
   if (disposed) return;
   if (message.type === 'pipsConnection') {
    conn = message;
-   if (generation !== message.generation) { epoch++; loading = false; for (const p of pending.values()) { clearTimeout(p.timer); p.reject(Error('The connection changed.')); } pending.clear(); }
+   if (generation !== message.generation) { epoch++; loading = false; again = false; for (const p of pending.values()) { clearTimeout(p.timer); p.reject(Error('The connection changed.')); } pending.clear(); }
    generation = message.generation;
    ready = message.connected === true && message.supported !== false && message.enabled === true && (message.apiVersion || 0) >= 41;
    apiVersion = message.apiVersion || 0;
