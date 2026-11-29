@@ -23,9 +23,10 @@ CARD = ('Here is the audit.\n\n```dgc-ui\n{"version":"1","title":"Audit","blocks
 class NativePip(unittest.TestCase):
     setUp = catalog_setup
 
-    def turn(self, replies, *, actor="editor-user", text="put that audit in a card"):
+    def turn(self, replies, *, actor="editor-user", text="put that audit in a card", folder=False):
         from dgc.llm import ChatResult, LLMClient
-        pip = self.store.create(self.registry.personal()["id"], "Auditor", None, "editor-user", pip_type="lens",
+        where = self.workspace["id"] if folder else self.registry.personal()["id"]
+        pip = self.store.create(where, "Auditor", None, "editor-user", pip_type="rook" if folder else "lens",
                                 model_choice={"mode": "model", "model": "deepseek-v4.1-flash:cloud"})
         run = pip_chat.send(self.store, pip["id"], text, "k-" + os.urandom(3).hex(), actor, self.cfg)["run"]
         manifest = json.loads(self.registry.db.execute("SELECT manifest FROM pip_runs WHERE id=?", (run["id"],)).fetchone()[0])
@@ -34,7 +35,7 @@ class NativePip(unittest.TestCase):
         def chat(client, messages, tools=None, **kwargs):
             seen.append({"messages": json.loads(json.dumps(messages, default=str)), "tools": tools})
             return ChatResult(content=queue.pop(0))
-        with patch.dict(os.environ, {"DGC_SESSION_POLICY": pips._json(pips.native_policy(personal=True))}), \
+        with patch.dict(os.environ, {"DGC_SESSION_POLICY": pips._json(pips.native_policy(personal=not folder))}), \
                 patch.object(LLMClient, "chat", chat), patch("dgc.agent.discover_skills", return_value={}), \
                 patch("dgc.agent.load_memories", side_effect=AssertionError("No ambient memory")):
             result = pips.execute_native(self.cfg, self.root, manifest, lambda e: None)
@@ -49,11 +50,28 @@ class NativePip(unittest.TestCase):
         self.assertIn("fenced `dgc-ui` JSON block", system)
         self.assertNotIn("use_pips", system, "a Pip has no use_pips: that line is Work's")
 
+    def test_a_folder_pips_chat_hears_them_too(self):
+        _, system, manifest = self.turn(["Here it is."], folder=True)
+        self.assertIs(manifest["generative_ui_supported"], True)
+        self.assertIn("You are a DGC Pip that works in one of the user's project folders.", system)
+        self.assertEqual(system.count(CARD_WORDS), 1)
+        self.assertIn("there is no card tool", system)
+
     def test_the_words_tell_its_question_buttons_from_a_card(self):
         _, system, _ = self.turn(["Here it is."])
-        self.assertIn("offer_choices is for a question you are asking that has a few short answers", system)
-        self.assertIn("When the user asks for a card, put what they asked about in the card itself", system)
-        self.assertIn("never answer with offer_choices or a checklist instead", system)
+        self.assertIn("there is no card tool", system, "its other cards come from tools; this one it writes itself")
+        self.assertIn("Write the block as text inside your reply", system)
+        self.assertIn("Never say you can't make a card, and never answer with offer_choices or a checklist instead", system)
+        self.assertIn("offer_choices is something else: buttons for a question you are asking", system)
+
+    def test_its_example_is_a_card_dgc_draws(self):
+        import re
+        example = re.search(r"```dgc-ui\n(.*?)\n```", genui_prompt.PIP_GUIDANCE, re.S)
+        card = json.loads(example.group(1))
+        self.assertEqual(card["version"], "1")
+        self.assertEqual([b["type"] for b in card["blocks"]], ["steps", "choices"])
+        self.assertTrue(all(isinstance(v, str) for b in card["blocks"] for item in b["items"] for v in item.values()),
+                        "every value a short string, as the words say")
 
     def test_a_terminal_chat_hears_no_card_words(self):
         _, system, manifest = self.turn(["Here it is."], actor="local-console")
@@ -77,7 +95,7 @@ class SubscriptionPip(unittest.TestCase):
     def test_its_cli_hears_the_card_words_once(self):
         _, seen, _ = self.turn("codex", [{"say": "Here it is."}], text="put that audit in a card", computer=False)
         self.assertEqual(seen["system"].count(CARD_WORDS), 1, "the Pip's prompt carries them; DGC adds no second copy")
-        self.assertIn("offer_choices is for a question you are asking", seen["system"])
+        self.assertIn("there is no card tool", seen["system"])
         self.assertNotIn("use_pips", seen["system"])
 
 

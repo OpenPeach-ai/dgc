@@ -37,11 +37,20 @@ _WORK_PIPS = ("For a project-wide status card, check this workspace's Pips with 
 if _WORK_PIPS not in GUIDANCE:
     raise RuntimeError("genui_prompt: the Work-only Pips sentence moved; update _WORK_PIPS")
 
-# A Pip's chat (native and subscription Pips alike). Its own question buttons (offer_choices) are not cards: a Pip asked
-# to "put that audit in a card" answered with buttons or a checklist until it was told the difference.
+# A Pip's chat (native and subscription Pips alike). A Pip's other cards come from its tools (Connect, Allow, a draft, its
+# question buttons), so asked to "put that audit in a card" it looked for a card tool, said it had none, or used
+# offer_choices or a checklist (29 Nov, live, deepseek-v4.1-flash). So: there is no card tool, the Pip writes the block
+# itself, one small example, and what offer_choices is for beside it.
 PIP_GUIDANCE = GUIDANCE.replace(_WORK_PIPS, "") + (
-    "In this Pip chat, offer_choices is for a question you are asking that has a few short answers. A dgc-ui card is "
-    "for something the user looks at: a status, a comparison, an audit, a plan or a small table. When the user asks for "
-    "a card, put what they asked about in the card itself; never answer with offer_choices or a checklist instead. A "
-    "card's own choices block may offer next requests; then do not also call offer_choices in that reply.\n"
+    "In this Pip chat you draw such a card yourself: there is no card tool. Write the block as text inside your reply, "
+    "exactly like this, and DGC shows it as the card, its choices as buttons:\n"
+    "```dgc-ui\n"
+    '{"version":"1","title":"Cart audit","blocks":[{"type":"steps","label":"Problems","items":[{"label":"Duplicate rows",'
+    '"state":"attention","detail":"Adding a tile twice makes two rows"}]},{"type":"choices","label":"Next","items":'
+    '[{"label":"Fix it","description":"Merge duplicates","reply":"Merge duplicate rows in the cart"}]}]}\n'
+    "```\n"
+    "When the user asks for a card (a status, a comparison, an audit, a plan or a small table), write that block in this "
+    "reply. Never say you can't make a card, and never answer with offer_choices or a checklist instead. offer_choices "
+    "is something else: buttons for a question you are asking that has a few short answers. A card's own choices block "
+    "may offer next requests; then do not also call offer_choices in that reply.\n"
 )
