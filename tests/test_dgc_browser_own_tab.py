@@ -356,6 +356,50 @@ class OwnFrames(OwnHost):
         self.assertIn("image", got)
         self.assertEqual(len(asked), 2, "a tab that draws frames needs no picture")
 
+    def test_a_screencast_that_sends_no_frame_is_asked_for_again_every_2_s_five_times_at_most(self):
+        # A busy machine (4 cores, all busy; 30 Nov): Chrome took the screencast and sent its first frame 7.7 s later, or
+        # never, while the page drew sixty a second, and the editor tab showed one picture for good.
+        with patch.object(self.host, "_own_capture", return_value=None):
+            self.host.view_own("frame", {"seq": 0})
+            self.assertEqual(len(self.pipe.calls("Page.startScreencast", self.session)), 1)
+            self.now[0] += 1.9
+            self.host.view_own("frame", {"seq": 0})
+            self.assertEqual(len(self.pipe.calls("Page.startScreencast", self.session)), 1, "not before 2 s")
+            self.now[0] += 0.1
+            self.host.view_own("frame", {"seq": 0})
+            self.assertEqual(len(self.pipe.calls("Page.startScreencast", self.session)), 2, "asked for again at 2 s")
+            self.assertEqual(len(self.pipe.calls("Page.stopScreencast", self.session)), 1, "the old one stopped first")
+            for _ in range(40):
+                self.now[0] += 0.5
+                self.host.view_own("frame", {"seq": 0})
+            self.assertEqual(len(self.pipe.calls("Page.startScreencast", self.session)), 6, "five times at most")
+        self.frame_from_chrome(self.session, 1)
+        self.assertIn("image", self.host.view_own("frame", {"seq": 0}))
+
+    def test_a_screencast_that_sends_frames_is_never_asked_for_again(self):
+        self.host.view_own("frame", {"seq": 0})
+        self.frame_from_chrome(self.session, 1)
+        for _ in range(20):
+            self.now[0] += 0.5
+            self.host.view_own("frame", {"seq": 0})
+        self.assertEqual(len(self.pipe.calls("Page.startScreencast", self.session)), 1)
+
+    def test_a_tab_whose_screencast_sends_nothing_gets_a_new_picture_every_2_s_not_only_its_first(self):
+        def picture():
+            with self.host.frame_ready:
+                self.host.own_seq += 1
+                self.host.own_frame = (self.host.own_seq, "QUJD", 800, 500, self.now[0])
+                return self.host.own_frame
+        with patch.object(self.host, "_own_capture", side_effect=picture) as capture:
+            seq, images = 0, 0
+            self.host.view_own("frame", {"seq": seq})
+            for _ in range(24):
+                self.now[0] += 0.25
+                got = self.host.view_own("frame", {"seq": seq})
+                if got.get("image"):
+                    images, seq = images + 1, got["seq"]
+        self.assertEqual((capture.call_count, images), (3, 3), "at 1.25 s, then every 2 s")
+
     def test_a_picture_of_a_tab_on_its_own_screen_says_the_pages_size_as_its_frames_do(self):
         # On a screen of its own a picture has two pixels for each of the page's; the editor tab places clicks by the
         # size a reply says, so a picture said to be 1800 wide for a 900-wide page sent clicks twice as far along.

@@ -1424,6 +1424,8 @@ USER_WRITE_SECONDS = 3.0        # a write right after the person's own click in 
 LANE_IDLE_SECONDS = 10 * 60     # a Pip's lane with no run and nothing waiting for the person closes after this
 LANE_MARK = " \u00b7 "          # a lane's tab title: "<Pip> · <the page's own title>" (lane_title_script)
 OWN_FRAME_SECONDS = 1 / 30      # your own tab, streamed where there is no screen: every frame, up to thirty a second
+CAST_RESTART_SECONDS = 2.0      # your own tab's screencast that has sent no frame this long is asked for again
+CAST_RESTARTS = 5               # ... at most this many times (a window in the background draws none: pictures show it)
 OWN_WAIT_SECONDS = 0.5          # a frame asked for waits this long for one newer than the last the tab has
 OWN_QUALITY = 70                # its frames' JPEG quality
 OWN_SIZE = (1280, 800)          # the headless window before the editor tab says its size
@@ -2246,6 +2248,8 @@ class DgcBrowserHost:
         self.screen_size = (OWN_SIZE[0] * VNC_SCALE, OWN_SIZE[1] * VNC_SCALE)   # its VNC screen's, as the last size said
         self.own_cast: tuple | None = None       # (target, size) being cast
         self.own_cast_at = -1e9
+        self.own_cast_frames = 0                 # screencast frames of your own tab since its cast was (last) asked for
+        self.own_restarts, self.own_restart_at = 0, -1e9
         self.own_capture_at = -1e9               # when the last picture of a tab drawing no frames was asked for
         self.own_info_at = -1e9
         self.own_frame: tuple | None = None
@@ -2728,6 +2732,7 @@ class DgcBrowserHost:
         if session and session == self._own_session():
             # The person's own tab: every frame, kept in memory only (the latest), for the one editor tab that asks.
             if isinstance(data, str):
+                self.own_cast_frames += 1
                 with self.frame_ready:
                     self.own_seq += 1
                     self.own_frame = (self.own_seq, data, int(meta.get("deviceWidth") or 0),
@@ -2957,11 +2962,28 @@ class DgcBrowserHost:
         self._size_window(target)
         session = self.browser._attached[target]
         self.browser._fire("Page.enable", {}, session)
-        scale = SCREEN_SCALE if getattr(self.browser, "virtual", False) else 1   # its pixels, for a sharp picture
-        self.browser._fire("Page.startScreencast", {"format": "jpeg", "quality": OWN_QUALITY,
-                                                    "maxWidth": self.own_size[0] * scale,
-                                                    "maxHeight": self.own_size[1] * scale, "everyNthFrame": 1}, session)
+        self.browser._fire("Page.startScreencast", self._own_cast_params(), session)
         self.own_cast, self.own_cast_at = (target, self.own_size), self.clock()
+        self.own_cast_frames, self.own_restarts, self.own_restart_at = 0, 0, self.own_cast_at
+
+    def _own_cast_params(self) -> dict:
+        scale = SCREEN_SCALE if getattr(self.browser, "virtual", False) else 1   # its pixels, for a sharp picture
+        return {"format": "jpeg", "quality": OWN_QUALITY, "maxWidth": self.own_size[0] * scale,
+                "maxHeight": self.own_size[1] * scale, "everyNthFrame": 1}
+
+    def _restart_own_cast(self) -> None:
+        """Your own tab's screencast, asked for again: Chrome took it and sent no frame. On a busy machine (4 cores, all
+        busy; 30 Nov) its first frame came 7.7 s after it was asked for, or never, while the page drew sixty a second, and
+        the editor tab showed one picture for good."""
+        session = self._own_session()
+        if session is None:
+            return
+        self.own_restarts, self.own_restart_at = self.own_restarts + 1, self.clock()
+        try:
+            self.browser._fire("Page.stopScreencast", {}, session)
+            self.browser._fire("Page.startScreencast", self._own_cast_params(), session)
+        except (OSError, AttributeError):
+            pass
 
     def view_own(self, op: str, fields: dict) -> dict:
         """One request from the editor tab that streams the person's own tab: a frame (one newer than ``seq``, waited for
@@ -3001,6 +3023,9 @@ class DgcBrowserHost:
             if target is None:
                 target = self._own_new_tab("")
             self._ensure_own_cast(target)
+            if (self.own_cast is not None and not self.own_cast_frames and self.own_restarts < CAST_RESTARTS
+                    and self.clock() - self.own_restart_at >= CAST_RESTART_SECONDS):
+                self._restart_own_cast()
             if target and self.clock() - self.own_info_at >= 0.5:
                 # Its title and address as they are now (Chrome doesn't always say a title that comes after a page).
                 self.own_info_at = self.clock()
@@ -3020,9 +3045,10 @@ class DgcBrowserHost:
             if not self.running():
                 return {"ok": False, "closed": True, "error": "DGC Browser is closed. Open it again from the dock."}
             now = self.clock()
-            # (A window that draws no frames now: a picture of it. Now and then, not on every ask: on a busy machine
-            # (one core, 28 Nov) Chrome took 4 s to answer one, with none, and a picture per ask kept it from drawing.)
-            if (frame is None and self.own_cast is not None and now - self.own_cast_at > 1.0
+            # (A window that draws no frames now: a picture of it, and another every 2 s while its screencast sends
+            # none (the first alone stood for good, 30 Nov). Now and then, not on every ask: on a busy machine (one
+            # core, 28 Nov) Chrome took 4 s to answer one, with none, and a picture per ask kept it from drawing.)
+            if ((frame is None or not self.own_cast_frames) and self.own_cast is not None and now - self.own_cast_at > 1.0
                     and now - self.own_capture_at >= CAPTURE_EVERY_SECONDS):
                 self.own_capture_at = now
                 frame = self._own_capture()

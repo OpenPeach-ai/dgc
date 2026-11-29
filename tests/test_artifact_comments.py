@@ -474,10 +474,12 @@ class Commands(Base):
                    "anchor": {"kind": "text", "quote": "early train"}})
         busy = self.wait(lambda e: e.get("request_id") == "r1")
         self.assertTrue(busy["threads"][0].get("answering"))               # said at once: DGC is on it
+        # (The answer and "done answering" can reach the screens as one update or as two in a row, the second a moment
+        # later (seen 30 Nov): what every screen is left with is the answer, with DGC no longer answering.)
         done = self.wait(lambda e: e["type"] == "artifact_comments" and not e.get("request_id")
-                         and e["threads"] and e["threads"][0]["messages"][-1]["by"] == "DGC")
+                         and e["threads"] and e["threads"][0]["messages"][-1]["by"] == "DGC"
+                         and not e["threads"][0].get("answering"))
         self.assertEqual(done["threads"][0]["messages"][-1]["text"], "There is one at 9:40.")
-        self.assertFalse(done["threads"][0].get("answering"))
 
     def test_an_edit_from_a_comment_is_an_artifact_change_every_screen_hears(self):
         aid = self.doc["id"]

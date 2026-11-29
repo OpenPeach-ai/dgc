@@ -20,6 +20,10 @@ Earlier releases are listed at <https://vibedgc.com/changelog>.
 - **Open here can't take a chat another window still holds.** Where no chat lock can be made, reading another window's
   note while it was being rewritten could miss it, so Open here took the chat and that window never heard it had moved.
   The note is read again.
+- **Your Browser's view of your own tab keeps moving on a busy machine.** Chrome could take the stream and send no frame
+  of it (once 7.7 s later, once never, while the page drew sixty a second), and the editor's tab showed its first
+  picture for good. A stream that sends nothing is asked for again after 2 s, and a new picture of the tab shows
+  every 2 s meanwhile.
 - **serve.log says what was slow.** A command that took two seconds or more leaves one line: its kind, how long it
   waited for the command ahead of it, and how long it ran.
 
