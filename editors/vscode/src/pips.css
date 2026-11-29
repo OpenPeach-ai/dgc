@@ -48,7 +48,7 @@
 /* A Pip conversation uses the same anchored composer rhythm as the main chat.
    Both editor documents and embedded views own a finite height; only the log
    absorbs new messages or scrolls. Menus have their own bounded option list. */
-.pip-app-root.chat-open{overflow:hidden}.pip-app-root.chat-open #app{height:100%;min-height:0;overflow:hidden}.pip-app-root.chat-open #app>header{flex:none}.pip-app-root.chat-open .layout{flex:1 1 0;min-height:0;overflow:hidden}.pip-app-root.chat-open .layout>aside{overflow:auto}.pip-app-root.chat-open .content[data-view=chat]{height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding-bottom:10px}.pip-app-root.chat-open .content[data-view=chat]>.back-control{align-self:flex-start;flex:none}.pip-app-root.chat-open .content[data-view=chat]>.tabs,.pip-app-root.chat-open .content[data-view=chat]>.hero{flex:none}.pip-app-root.chat-open .pip-conversation{flex:1 1 0;min-height:0;overflow:visible}.pip-app-root.chat-open .conversation-log{flex:1 1 0;min-height:0;max-height:none;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable}.pip-app-root.chat-open .pip-composer,.pip-app-root.chat-open .composer-hint{flex:none}.pip-app-root.chat-open .hero{margin-bottom:8px}
+.pip-app-root.chat-open{overflow:hidden}.pip-app-root.chat-open #app{height:100%;min-height:0;overflow:hidden;overflow:clip}.pip-app-root.chat-open #app>header{flex:none}.pip-app-root.chat-open .layout{flex:1 1 0;min-height:0;overflow:hidden}.pip-app-root.chat-open .layout>aside{overflow:auto}.pip-app-root.chat-open .content[data-view=chat]{height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding-bottom:10px}.pip-app-root.chat-open .content[data-view=chat]>.back-control{align-self:flex-start;flex:none}.pip-app-root.chat-open .content[data-view=chat]>.tabs,.pip-app-root.chat-open .content[data-view=chat]>.hero{flex:none}.pip-app-root.chat-open .pip-conversation{flex:1 1 0;min-height:0;overflow:visible}.pip-app-root.chat-open .conversation-log{flex:1 1 0;min-height:0;max-height:none;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable}.pip-app-root.chat-open .pip-composer,.pip-app-root.chat-open .composer-hint{flex:none}.pip-app-root.chat-open .hero{margin-bottom:8px}
 /* Geometry, typography, focus and two-zone controls mirror media/main.css's
    #cbox/.cinput/#cfooter. Pip-only limits live in the popup, not extra rows. */
 .pip-composer{position:relative;z-index:2;flex:none;display:flex;flex-direction:column;border:1px solid var(--vscode-input-border,var(--vscode-widget-border,#3a3a3d));border-radius:var(--r-box,6px);padding:0;background:var(--vscode-input-background,var(--vscode-dropdown-background,#29292b));margin-top:8px;box-shadow:0 7px 24px rgba(0,0,0,.18);--composer-faint:var(--vscode-disabledForeground,var(--muted,#96969b))}
@@ -325,7 +325,8 @@ button.pill{border-radius: var(--btn-r, 6px);padding:6px 16px}
 .topbar-actions{display:flex;gap:6px;align-items:center}
 .pip-menu{position:relative;margin:0}
 .pip-menu .tabs-menu{right:0;left:auto}
-.simple-pips.chat-open #app{height:100%;min-height:0;overflow:hidden}
+/* clip, not hidden: a hidden box still scrolls from code, and a scrollIntoView moved the whole chat, its header gone (29 Nov) */
+.simple-pips.chat-open #app{height:100%;min-height:0;overflow:hidden;overflow:clip}
 .simple-pips.chat-open .simple-content.chat{flex:1 1 0;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding:0 12px 10px;max-width:760px}
 .simple-pips.chat-open .simple-content.chat .pip-conversation{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
 /* The chat's scrollbar sits at its column's edge (into the column's 12px), and the messages keep those 12px from it: a
