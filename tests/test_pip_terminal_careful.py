@@ -60,7 +60,9 @@ class TerminalCareful(unittest.TestCase):
         host = computer("ask")
         said = Host._terminal_sites(host, "pip install mido && git clone https://github.com/x/y",
                                     ["github.com", "api.github.com", "pypi.org", "files.pythonhosted.org", "conda.anaconda.org"])
-        self.assertEqual([s["site"] for _, s in host.held], ["github.com", "pypi.org", "pythonhosted.org"], "one card a site, three at most")
+        self.assertEqual([s["site"] for _, s in host.held], ["github.com", "pypi.org", "anaconda.org"],
+                         "one card a site (its companions on it: pythonhosted.org rides on pypi.org's), three at most")
+        self.assertEqual([s.get("also") for _, s in host.held], [["githubusercontent.com"], ["pythonhosted.org"], ["mamba.pm"]])
         for kind, summary in host.held:
             self.assertEqual(kind, "site")
             self.assertIs(summary["terminal"], True)
@@ -68,8 +70,30 @@ class TerminalCareful(unittest.TestCase):
             self.assertIn("pip install mido", summary["command"])
         self.assertIn("Careful mode: your Terminal reaches only the sites the user has allowed for you", said)
         self.assertIn("Your network is fine: never say it is blocked or keep that in your notes", said)
-        self.assertIn("github.com, pypi.org, pythonhosted.org", said)
+        self.assertIn("github.com, pypi.org, anaconda.org", said)
         self.assertIn("run the command again", said)
+
+    def test_one_card_covers_a_site_and_the_companions_its_tool_needs(self):
+        host = computer("ask")
+        Host._terminal_sites(host, "pip install mido", ["pypi.org"])
+        [(_, card)] = host.held
+        self.assertEqual((card["site"], card["also"]), ("pypi.org", ["pythonhosted.org"]),
+                         "pip reads pypi.org and downloads from pythonhosted.org: one Allow, not two rounds")
+        host = computer("ask", {"pythonhosted.org"})
+        Host._terminal_sites(host, "pip install mido", ["pypi.org"])
+        self.assertNotIn("also", host.held[0][1], "a companion it already has isn't asked again")
+        host = computer("ask")
+        Host._terminal_sites(host, "git clone", ["github.com", "githubusercontent.com"])
+        self.assertEqual([c["site"] for _, c in host.held], ["github.com"], "a companion on a card gets no card of its own")
+
+    def test_after_allow_the_pip_hears_both(self):
+        told = []
+        summary = {"kind": "site", "site": "pypi.org", "host": "pypi.org", "path": "/", "page": "", "terminal": True,
+                   "also": ["pythonhosted.org"], "command": "pip install mido", "method": "GET"}
+        with patch.object(pip_chat, "_owed_turn", lambda store, pip, text, *a, **k: told.append(text)), \
+                patch.object(pip_chat, "_computer_conversation", lambda store, action: None):
+            pip_chat.continue_after_computer(None, "pip_x", "compact_" + "b" * 32, summary, None)
+        self.assertIn("you to visit pypi.org and pythonhosted.org (your Terminal may reach it now", told[0])
 
     def test_a_site_it_already_has_makes_no_card(self):
         host = computer("ask", {"github.com"})

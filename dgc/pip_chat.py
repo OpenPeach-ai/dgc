@@ -1117,7 +1117,10 @@ def continue_after_computer(store, pip_id, action_id, summary, config):
             command = str(summary.get("command") or "").strip()[:300]
             again = (f"your Terminal may reach it now: run that command again: {command}" if command
                      else "your Terminal may reach it now: run that command again")
-        allowed = (f"you to visit {summary.get('site') or summary.get('host', 'that site')} ({again})" if summary["kind"] == "site"
+        site_words = str(summary.get('site') or summary.get('host', 'that site'))
+        if summary.get("terminal") is True and summary.get("also"):
+            site_words += " and " + " and ".join(str(a) for a in summary["also"][:3] if isinstance(a, str))
+        allowed = (f"you to visit {site_words} ({again})" if summary["kind"] == "site"
                    else f"you to put that on {summary.get('host') or 'the page'}: {(summary.get('fields') or [{}])[0].get('value', '')}")
         return _owed_turn(store, pip_id, COMPUTER_ALLOWED.format(what=allowed[:400]), key, "local-computer", config, conversation)
     return _owed_turn(store, pip_id, COMPUTER_DONE.format(what=what), key, "local-computer", config, conversation)

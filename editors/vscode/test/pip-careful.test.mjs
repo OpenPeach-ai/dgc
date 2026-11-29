@@ -153,3 +153,13 @@ test('a site its Terminal was refused says so: the Terminal, the site whole, and
  const browser=carefulWords({kind:'site',site:'pypi.org',shown:'pypi.org',host:'pypi.org'},'Music');
  assert.equal(browser[0],'Let Music visit pypi.org?','a site its browser wanted reads as before');
 });
+test('a Terminal card covers the companions its tool needs, and its settled line says the Terminal reached it (0.52.3)',async()=>{
+ const {carefulWords,settledWords}=await import('../src/pipCareful.js');
+ const s={kind:'site',site:'pypi.org',shown:'pypi.org',host:'pypi.org',terminal:true,also:['pythonhosted.org'],command:'pip install mido'};
+ const w=carefulWords(s,'Music');
+ assert.equal(w[0],'Let Music’s Terminal reach pypi.org (and pythonhosted.org)?');
+ assert.match(w[1],/which needs pythonhosted\.org too\. Allow adds them for good/);
+ assert.equal(w[2],'Allow these sites');
+ const settled=settledWords({summary:s,status:'approved',resolved_by:'you',created_at:'2026-11-29T15:00:00Z',resolved_at:'2026-11-29T15:00:09Z'});
+ assert.deepEqual(settled,['Allowed','Reach pypi.org from its Terminal']);
+});

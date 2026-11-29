@@ -68,6 +68,12 @@ SITE_HELD = ("Held: that site is new for this user, so DGC asks them first (care
 # then wrote about another site than the one on the card (three-asks test, 2026-10-20).
 # "There's no card to tap in this reply; say 'allow pip-test.example' here" -- under the very card it denied (three-asks
 # test, 2026-10-20): the card is DGC's, shown whatever the Pip says, so the Pip is told it is there.
+# Sites a Terminal tool always needs together: pip reads pypi.org and downloads from pythonhosted.org, git from github.com
+# and githubusercontent.com, micromamba from mamba.pm and anaconda.org. One card covers a site and its companions, so one
+# install isn't two rounds of Allow (live, 29 Nov: pypi.org allowed, then a second card for pythonhosted.org).
+TERMINAL_COMPANIONS = {"pypi.org": ("pythonhosted.org",), "pythonhosted.org": ("pypi.org",),
+                       "github.com": ("githubusercontent.com",), "githubusercontent.com": ("github.com",),
+                       "mamba.pm": ("anaconda.org",), "anaconda.org": ("mamba.pm",)}
 # A careful Terminal command reached a site the user hasn't allowed yet (at Ask): what the Pip is told. Told only "403
 # Forbidden", a Pip said the network blocked GitHub and PyPI and kept that in its notes (live, 29 Nov).
 TERMINAL_SITES_HELD = ("Careful mode: your Terminal reaches only the sites the user has allowed for you, and {sites} isn't "
@@ -780,11 +786,20 @@ class Host:
                 refused.append(site)
         if not refused or getattr(self, "level", "ask") in ("approve", "full"):
             return ""
-        for site in refused[:3]:
+        carded: set = set()
+        cards: list = []
+        for site in refused:
+            if site in carded:
+                continue                                   # a companion of a site already on a card
+            if len(cards) == 3:
+                break                                      # three cards a command at most
+            also = [c for c in TERMINAL_COMPANIONS.get(site, ()) if c not in self.sites and c != site]
+            carded.update([site, *also])
+            cards.append(site)
             self._careful_hold("site", {"method": "GET", "host": site, "path": "/", "fields": [], "site": site,
                                         "shown": shown_host(site), "page": "", "terminal": True,
-                                        "command": _preview(str(command or ""))})
-        return "\n" + TERMINAL_SITES_HELD.format(sites=", ".join(refused[:3]))
+                                        "command": _preview(str(command or "")), **({"also": also} if also else {})})
+        return "\n" + TERMINAL_SITES_HELD.format(sites=", ".join(cards))
 
     def _frame(self, label: str, pointer: dict | None = None, *, masked: bool = False) -> str | None:
         if self.frames_dir is None or self.frames >= MAX_FRAMES_PER_RUN:
@@ -2753,6 +2768,12 @@ def tick(registry, config) -> dict:
             add_site(registry, row["pip_id"], summary.get("site") or summary.get("host", ""), "you")
             if live:
                 host.sites.add(summary.get("site") or "")
+            if summary.get("terminal") is True:
+                # Its Terminal's companions on the same card (pythonhosted.org beside pypi.org): allowed with it.
+                for also in [str(a) for a in summary.get("also") or [] if isinstance(a, str)][:3]:
+                    add_site(registry, row["pip_id"], also, "you")
+                    if live:
+                        host.sites.add(also)
             outcome = "sent"
         if outcome == "sent":
             try:
