@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.36.2 — 2026-11-29
+
+- **Words are whole in any font.** A Mac's own font is wider than the one DGC was sized in: "Reject them and archive"
+  and "Forget saved sign-in…" ended in "…", "Home 99+" was cut in the side tabs, and Home's Pip cards opened instead
+  of being answered at the usual side bar width. A button whose words don't fit grows to them (never past its row),
+  the side tabs show words only where they fit, and a Home card puts its answers beside the small line before it
+  opens instead.
+- **On Windows, the Project Folder list shows Windows folders.** It showed /mnt/c/... paths, and a folder you picked,
+  added or gave a Pip reached DGC in the wrong form. The Work list says ~\proj, filters by folder, and opens it.
+- **On Windows, DGC's Linux system keeps your time zone**, so session times and a Pip's routines follow your clock
+  (see the CLI changelog).
+- **Pin to the dock works for every Pip in the list.** For a Project Pip in All Pips it did nothing.
+- **After Clear, a Pip's next message is on Home at once.** If Clear's reads were answered while Home was reading your
+  Pips, a Pip read that way stayed off Home, a new message too, until the next minute's look.
+
 ## 0.36.1 — 2026-11-28
 
 - **A goal sent while DGC works says so on one line.** Under its bubble: "Goal · Steering · 12:17 AM", then

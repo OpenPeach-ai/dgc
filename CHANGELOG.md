@@ -4,6 +4,17 @@ Release notes for the `dgc` command-line tool and `dgc serve`. The VS Code exten
 [changelog](editors/vscode/CHANGELOG.md), and so does the SDK ([sdk/CHANGELOG.md](sdk/CHANGELOG.md)).
 Earlier releases are listed at <https://vibedgc.com/changelog>.
 
+## 0.52.2 — 2026-11-29
+
+- **On Windows, a session works in the folder you chose.** A folder under your Windows home that isn't in Git widened
+  to the whole home: DGC's own folder there (C:\Users\you\.dgc, made by the extension before DGC is set up) counted as
+  a project's. A Work session started in C:\Users\you\proj searched C:\Users\you and couldn't find its files.
+- **On Windows, DGC keeps your time zone.** Its Linux system stayed on UTC, so a session started at 02:30 in India read
+  "5h" old, and a Pip said it was Saturday on a Sunday. DGC now takes the editor's zone, also by its old name
+  (Asia/Calcutta), and the Pips runner and a Pip's routines ("every day at 08:30") follow it.
+- **Guard holds throwing away a file's own edits.** `git checkout -- FILE` and `git restore FILE` ran unasked in Auto
+  mode; Guard asks first now, as for `git checkout -- .`. A branch switch and unstaging don't ask.
+
 ## 0.52.1 — 2026-11-28
 
 - **DGC Browser keeps streaming on a busy computer.** When your own tab had sent no picture for a second, DGC asked
