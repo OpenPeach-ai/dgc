@@ -635,7 +635,8 @@ class _RealStream:
             self.assertTrue(host.headless)
             host.view_own("size", {"width": 800, "height": 500})
             seq, frames, started = 0, 0, time.monotonic()
-            while time.monotonic() - started < 2.0:
+            # At least 2 s, and up to 10 s for its first frame (a fresh headless Chrome on a busy CI runner gave none in 2 s, 29 Nov).
+            while time.monotonic() - started < (2.0 if frames else 10.0):
                 got = host.view_own("frame", {"seq": seq})
                 if got.get("image"):
                     frames += 1

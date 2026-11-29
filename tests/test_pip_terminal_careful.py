@@ -109,10 +109,11 @@ class TerminalCareful(unittest.TestCase):
             pip_chat.continue_after_computer(None, "pip_x", "compact_" + "a" * 32, summary, None)
         self.assertIn("you to visit pypi.org (your Terminal may reach it now: run that command again: pip install mido)", told[0])
 
-    def test_its_words_say_careful_mode_reaches_the_terminal_too(self):
-        self.assertIn("In careful mode (on unless the user turned it off) it reaches the sites the user allowed for you",
-                      pip_computer.NOTICE)
-        self.assertIn("never the network", pip_computer.NOTICE)
+    def test_the_refusal_itself_says_careful_mode_and_never_the_network(self):
+        # Said where it matters, in the step's answer (the computer's notice keeps its size budget).
+        said = pip_computer.TERMINAL_SITES_HELD.format(sites="pypi.org")
+        self.assertIn("Careful mode", said)
+        self.assertIn("Your network is fine: never say it is blocked or keep that in your notes", said)
 
 
 if __name__ == "__main__":

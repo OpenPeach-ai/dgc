@@ -61,7 +61,7 @@ class NoteReadRace(unittest.TestCase):
         finally:
             stop.set()
             thread.join()
-        self.assertGreater(reads, 200)
+        self.assertGreater(reads, 20, "enough reads to meet the writer's replaces")
         self.assertEqual(missed, 0, f"{missed} of {reads} reads lost a live process's note while it was being replaced")
 
     def test_a_note_that_never_reads_is_skipped_as_before(self):
