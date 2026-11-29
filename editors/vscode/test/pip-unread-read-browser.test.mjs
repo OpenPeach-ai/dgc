@@ -260,6 +260,9 @@ test("something new brings the card back with only the new count", async (t) => 
     await x.page.waitForSelector('#home-hub [data-hub-act="read"]');
     await x.page.click("#home-hub .dgc-hub-clear");
     await x.page.waitForFunction(() => !document.querySelector('#home-hub [data-hub-act="read"]'));
+    // Something new after the reads are answered: this DGC's read takes all of a Pip's unread, a newer one too (a Mac
+    // added it first, 29 Nov).
+    await x.page.waitForFunction(() => window.__answered?.mark_pip_read === 2);
     await x.page.evaluate(([unread]) => { window.__state.unread["ws_" + "1".repeat(32)] = [unread]; }, [mailUnread(1, "A third mail, from your bank.", M3)]);
     await x.refresh();
     await x.page.waitForSelector('#home-hub [data-hub-act="read"]');
