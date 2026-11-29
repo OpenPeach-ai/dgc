@@ -249,8 +249,43 @@ def secret_values(config=None) -> tuple[str, ...]:
     return tuple(sorted(values, key=lambda item: (-len(item), item)))
 
 
+# Every session save redacts the whole transcript again (sessions.save): in a 118 MB session that was 46,600 strings and
+# 2.2 s of regex work for each small change, and a goal's Clear waited on it (reported 29 Nov). The result is a pure
+# function of the text and the secrets, and a str never changes, so it is remembered for long strings: a cache that
+# can't go stale (a message edited in place holds a new string), emptied whenever the secrets change, and bounded.
+_REDACT_CACHE: dict[str, str | None] = {}         # text -> its redacted form, or None when redaction leaves it as it is
+_REDACT_CACHE_SECRETS: tuple = ()
+_REDACT_CACHE_CHARS = 0
+_REDACT_CACHE_MIN = 256                            # shorter strings redact faster than a cached lookup is worth
+_REDACT_CACHE_LIMIT = 64_000_000                   # characters of source text kept; past it the cache starts over
+_REDACT_CACHE_LOCK = threading.Lock()
+
+
 def redact_text(value, secrets: Iterable[str] = ()) -> str:
     """Remove known credentials and high-confidence credential syntax from one string."""
+    global _REDACT_CACHE_SECRETS, _REDACT_CACHE_CHARS
+    if type(value) is not str or len(value) < _REDACT_CACHE_MIN:
+        return _redact_text(value, secrets)
+    secrets = secrets if type(secrets) is tuple else tuple(secrets)
+    with _REDACT_CACHE_LOCK:
+        if secrets != _REDACT_CACHE_SECRETS:
+            _REDACT_CACHE.clear()
+            _REDACT_CACHE_SECRETS, _REDACT_CACHE_CHARS = secrets, 0
+        elif value in _REDACT_CACHE:
+            known = _REDACT_CACHE[value]
+            return value if known is None else known
+    redacted = _redact_text(value, secrets)
+    with _REDACT_CACHE_LOCK:
+        if secrets == _REDACT_CACHE_SECRETS:
+            if _REDACT_CACHE_CHARS + len(value) > _REDACT_CACHE_LIMIT:
+                _REDACT_CACHE.clear()
+                _REDACT_CACHE_CHARS = 0
+            _REDACT_CACHE[value] = None if redacted == value else redacted
+            _REDACT_CACHE_CHARS += len(value)
+    return redacted
+
+
+def _redact_text(value, secrets: Iterable[str] = ()) -> str:
     text = str(value or "").replace(REDACTED, _MARKER)
     for secret in secrets:
         usable = _usable_secret(secret)
