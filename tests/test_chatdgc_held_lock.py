@@ -388,7 +388,12 @@ class ChatDGCLockIntegrationTests(unittest.TestCase):
         self.refused(b, "s1")
         b.send({"type": "chatdgc_open_here", "request_id": "h1", "conversation_id": chat})
         b.wait(lambda e: held(e, "here", chat) and e.get("request_id") == "h1", 40)
-        a.wait(lambda e: held(e, "moved", chat), 30)
+        try:
+            a.wait(lambda e: held(e, "moved", chat), 30)
+        except AssertionError as missed:
+            # Once on a busy CI runner A never heard "moved" (29 Nov), and only A's log was printed: B's says whether it
+            # reached A at all (ChatDGC: Open here couldn't reach ...) and A's whether it let the chat go.
+            raise AssertionError(f"{missed}\nB's stderr: {b.stderr()[-3000:]}") from None
         wait_until(lambda: self.holders(world, chat, (a, b)) == [b], timeout=20, what="the notes to name B")
         self.send(b, "s2", chat, "CHAT_COUNT 1")
         self.ended(b, "s2")

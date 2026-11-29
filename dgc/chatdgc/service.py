@@ -985,6 +985,8 @@ class ChatService:
         claimed = False
         if not mine:
             holders, claimed = self._holder_or_claim(conversation_id)
+            if claimed and not holders:
+                self._log_line(f"ChatDGC: Open here found no window's note naming {str(conversation_id)[:40]}: took it")
             for holder in holders:
                 outcome, sock, answer = self._ask(holder, conversation_id, request_id)
                 if outcome == "linked":
@@ -994,6 +996,12 @@ class ChatService:
                 if outcome == "refused" and answer.get("reason") not in ("through", "instance", "exiting", "not_here"):
                     refused = str(answer.get("reason") or "no")
                     break
+                if outcome == "unreachable":
+                    self._log_line(f"ChatDGC: Open here couldn't reach the window holding {str(conversation_id)[:40]} "
+                                   f"(pid {holder.get('pid')}): {answer.get('why') or 'no answer'}")
+                elif outcome == "refused":
+                    self._log_line(f"ChatDGC: Open here: the window holding {str(conversation_id)[:40]} (pid "
+                                   f"{holder.get('pid')}) answered {str(answer.get('reason') or 'no')[:40]}; asking the next")
                 # unreachable, or not the one to ask: the next holder, if any
         if refused:
             return self._error({
@@ -1040,8 +1048,8 @@ class ChatService:
         from ..editor_protocol import PROTOCOL_VERSION
         try:
             sock = session_socket.connect(str(holder.get("socket") or ""), expect_pid=holder.get("pid"), timeout=10.0)
-        except (OSError, ValueError, TypeError):
-            return "unreachable", None, {}
+        except (OSError, ValueError, TypeError) as exc:
+            return "unreachable", None, {"why": f"couldn't connect ({type(exc).__name__})"}
         try:
             session_socket.send_line(sock, {"type": "chatdgc_take", "instance": holder.get("instance"),
                                             "conversation_id": conversation_id, "request_id": request_id,
@@ -1049,9 +1057,9 @@ class ChatService:
                                             "protocol_version": PROTOCOL_VERSION})
             sock.settimeout(TAKE_ANSWER_S)
             answer = session_socket.read_line(sock) or {}
-        except OSError:
+        except OSError as exc:
             sock.close()
-            return "unreachable", None, {}
+            return "unreachable", None, {"why": f"no answer ({type(exc).__name__})"}
         kind = answer.get("type")
         if kind == "linked":
             sock.settimeout(None)
@@ -1211,7 +1219,9 @@ class ChatService:
                         writing = conversation_id in self._turns
                     if not writing:
                         self._locks.release(conversation_id)     # before the answer: the taker takes it next
-                answer(type="released", pid=os.getpid())
+                said = answer(type="released", pid=os.getpid())
+                self._log_line(f"ChatDGC: let {str(conversation_id)[:40]} go to the window that asked (pid {taker})"
+                               + ("" if said else "; it had stopped listening") + ("" if shown else "; it wasn't shown here"))
                 if shown:
                     self._held(conversation_id, moved)
                     self._watch_away()

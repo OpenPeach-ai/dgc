@@ -317,15 +317,26 @@ def others(*, project_root: str = "", git_common_dir: str = "", here: bool = Tru
         entries = sorted(peers_dir().glob("*.json"))
     except OSError:
         return []
+    from .workspace import read_regular_bytes
     for entry in entries[:MAX_PEERS * 4]:
-        try:
-            from .workspace import read_regular_bytes
-            # The account home itself may be a symlink; pin its resolved peer
-            # directory while still refusing a symlinked note entry.
-            raw, _version = read_regular_bytes(entry.parent.resolve(strict=True) / entry.name,
-                                               maximum=MAX_NOTE_BYTES)
-            record = json.loads(raw)
-        except (OSError, ValueError, UnicodeError, RuntimeError):
+        record = None
+        # A note its writer replaces while it is read (os.replace, every heartbeat and turn) reads as "file changed
+        # while it was being read": 0.65% of reads beside a busy writer. Skipped, the note's process looked absent, and
+        # another window's Open here took a chat that process still held (a flaky CI run, 29 Nov). A fresh read gets
+        # the new note, whole; a note that still can't be read after three is skipped as before.
+        for attempt in range(3):
+            if attempt:
+                time.sleep(0.002 * attempt)           # the writer's replace is microseconds; a moment is enough
+            try:
+                # The account home itself may be a symlink; pin its resolved peer
+                # directory while still refusing a symlinked note entry.
+                raw, _version = read_regular_bytes(entry.parent.resolve(strict=True) / entry.name,
+                                                   maximum=MAX_NOTE_BYTES)
+                record = json.loads(raw)
+                break
+            except (OSError, ValueError, UnicodeError, RuntimeError):
+                record = None
+        if record is None:
             continue
         if not isinstance(record, dict) or record.get("pid") == mine:
             continue
