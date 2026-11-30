@@ -794,6 +794,17 @@ class ServiceTests(unittest.TestCase):
         self.service.dispatch({"type": "chatdgc_open", "request_id": request_id, "conversation_id": chat})
         return self.wire.wait(lambda f: f["type"] == "chatdgc_opened" and f["request_id"] == request_id)
 
+    def until_streamed(self, ending, timeout=10.0):
+        """Every part the model wrote before its hold has reached the wire (the service sends text in timed batches),
+        so a window opened now has it. A fixed 0.2 s sleep stood for this, and a macOS runner opened one part early:
+        'Once upon ' != 'Once upon a ' (the v0.52.3 Release run, 30 Nov)."""
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if "".join(f.get("text", "") for f in self.wire.of("chatdgc_delta")).endswith(ending):
+                return
+            time.sleep(0.01)
+        self.fail(f"the wire never had {ending!r}")
+
     def streamed(self, reply_id, after=None, key="text"):
         return "".join(f.get(key, "") for f in self.wire.of("chatdgc_delta")
                        if f["message_id"] == reply_id and (after is None or f["seq"] > after["seq"]))
@@ -806,7 +817,7 @@ class ServiceTests(unittest.TestCase):
                               {"parts": [f"line {n}\n" for n in range(40)], "hold_at": 20}]
         self.send(chat, "Count for me")
         self.assertTrue(self.model.reached.wait(5))
-        time.sleep(0.2)                                    # the batch written before the hold reaches the wire
+        self.until_streamed("line 19\n")                 # the batch written before the hold reaches the wire
         opened = self.open_again(chat, "again")
         reply_id = self.wire.of("chatdgc_turn")[0]["reply_id"]
         self.assertEqual((opened["busy"], opened["reply_id"]), (True, reply_id))
@@ -865,7 +876,7 @@ class ServiceTests(unittest.TestCase):
         self.model.script.append({"thinking": ["Hmm."], "parts": ["One", " two."], "hold_at": 1})
         self.send(chat, "Count")
         self.assertTrue(self.model.reached.wait(5))
-        time.sleep(0.2)
+        self.until_streamed("One")
         shown = self.open_again(chat, "started")["messages"][-1]
         self.assertNotIn("waiting", shown, "thinking and words have come: it isn't waiting any more")
         self.assertEqual(shown["thinking"], "Hmm.")
@@ -896,7 +907,7 @@ class ServiceTests(unittest.TestCase):
         self.service.dispatch({"type": "chatdgc_continue", "request_id": "r2", "conversation_id": chat,
                                "message_id": stopped["id"]})
         self.assertTrue(self.model.reached.wait(5))
-        time.sleep(0.2)
+        self.until_streamed("upon a ")
         opened = self.open_again(chat, "again")
         shown = [m for m in opened["messages"] if m["id"] == stopped["id"]]
         self.assertEqual(len(shown), 1, "one reply, continued: not a second one")
@@ -922,7 +933,7 @@ class ServiceTests(unittest.TestCase):
         self.service.dispatch({"type": "chatdgc_research_start", "request_id": "r1", "conversation_id": chat,
                                "message_id": planned["id"], "plan": {"title": "Paris", "steps": ["Today's forecast"]}})
         self.assertTrue(self.model.reached.wait(10))
-        time.sleep(0.2)
+        self.until_streamed("# Paris\n\n")
         opened = self.open_again(chat, "again")
         shown = opened["messages"][-1]
         self.assertEqual(shown["id"], planned["id"])

@@ -7,6 +7,7 @@ site reached through one named host (the box's real policy refuses every private
 import http.server
 import json
 import re
+import socket
 import threading
 import time
 import unittest
@@ -203,8 +204,10 @@ class WordingTests(unittest.TestCase):
         # 2026-11-24: +50 (about 12 tokens a request) for its browser's one name: a Pip called the two browsers it
         # can use "my own browser", "your browser" and "DGC Browser" in one chat (user test 2, P9); the notice now
         # names its own "my computer's browser" and no longer says "your own browser" itself.
+        # 2026-12-01 (0.52.5): +82 (about 20 tokens a request): tools it fetches go in Tools/, never inside projects/,
+        # where a project's copy offered them as a change to the user's project (bin/micromamba, Reel 8 rehearsal).
         size = len(json.dumps(pip_computer.schema(None))) + len(pip_computer.NOTICE)
-        self.assertLessEqual(size, 6042, size)
+        self.assertLessEqual(size, 6124, size)
 
 
 @unittest.skipUnless(REAL_CHROME and box.capability().get("available"), "needs Linux, bubblewrap and a Chromium build")
@@ -346,6 +349,61 @@ class SturdierBrowserTests(unittest.TestCase):
         self.assertIsNone(self.host.browser.dialog)
         self.assertEqual(self.received, [])
         self.assertIn("Desk", self.host.browser.evaluate_json("document.title"), "the page answers again")
+
+    # A busy machine made the browser miss the Cancel's wait (the question_left_unanswered flake, 26 and 30 Nov): DGC
+    # forgot the question while the page stayed blocked, and the next command to it waited 30 s for nothing.
+    def _end_with_cancels(self, *, first_lands: bool, later_answer: bool):
+        """End the run while the page asks; the first Cancel misses its wait (it reaches the browser or not), and every
+        later one is answered (later_answer) or never is."""
+        browser, real, calls = self.host.browser, self.host.browser._session_call, []
+
+        def call(session, method, params=None, **kw):
+            if method != "Page.handleJavaScriptDialog":
+                return real(session, method, params, **kw)
+            calls.append(kw.get("timeout", 10))
+            if len(calls) == 1:
+                if first_lands:
+                    real(session, method, params, **kw)
+                raise socket.timeout("devtools pipe read timed out")
+            if not later_answer:
+                raise socket.timeout("devtools pipe read timed out")
+            return real(session, method, params, **kw)
+
+        page = self.act("open", url=self.url + "/")
+        self.act("click", ref=ref(page, "button", "Remove address"))
+        self.assertIsNotNone(browser.dialog)
+        with patch.object(browser, "_session_call", call):
+            self.host.end()
+        return browser, real, calls
+
+    def test_a_cancel_the_browser_never_got_is_sent_again_and_the_page_answers(self):
+        browser, _real, calls = self._end_with_cancels(first_lands=False, later_answer=True)
+        self.assertIsNone(browser.dialog)
+        started = time.monotonic()
+        self.assertIn("Desk", browser.evaluate_json("document.title", timeout=5), "the page answers again")
+        self.assertLess(time.monotonic() - started, 5, "at once, not after a 30 s wait")
+        self.assertEqual(len(calls), 2, "one more Cancel")
+        self.assertGreater(calls[1], calls[0], "with a longer wait")
+        self.assertEqual(self.received, [])
+
+    def test_a_cancel_answered_late_counts_and_the_page_answers(self):
+        browser, _real, calls = self._end_with_cancels(first_lands=True, later_answer=True)
+        self.assertEqual(len(calls), 2)
+        self.assertIsNone(browser.dialog, "the browser says no dialog is showing: the page is free")
+        self.assertIn("Desk", browser.evaluate_json("document.title"))
+
+    def test_a_question_the_browser_wont_cancel_stays_known_and_commands_refuse_at_once(self):
+        browser, real, calls = self._end_with_cancels(first_lands=False, later_answer=False)
+        self.assertIsNotNone(browser.dialog, "still open in the browser, so DGC still knows")
+        self.assertEqual(len(calls), 2)
+        started = time.monotonic()
+        with self.assertRaises(box.BrowserError) as refused:
+            browser.evaluate_json("document.title")
+        self.assertIn("dialog", str(refused.exception))
+        self.assertLess(time.monotonic() - started, 1, "refused at once, no 30 s wait")
+        browser.dismiss_dialog()                   # the browser answers again: the next end frees the page
+        self.assertIsNone(browser.dialog)
+        self.assertIn("Desk", browser.evaluate_json("document.title"))
 
     def test_wait_lets_a_slow_page_finish_and_says_what_appeared(self):
         page = self.act("open", url=self.url + "/slow")

@@ -4,7 +4,7 @@
 // card's keys go there. A session opens on its latest pages: the rest of its prompts come from its outline
 // (get_outline), and going to one loads the pages before it first, the archive's too. An older CLI lists what is on
 // screen. After a reload or a reattach (a history snapshot again) the rail reads the new snapshot and outline.
-import { after, before, test } from "node:test";
+import { after, before, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -29,7 +29,17 @@ before(async () => {
 after(async () => { await browser?.close(); });
 
 const PROSE = (n) => `Answer ${n}. ` + "The bounds hold across every page of the transcript, and the parser reads them back. ".repeat(12);
-const NOW = Math.floor(Date.now() / 1000);
+// "Now" is taken as each test starts, never when this file loads: the 0.52.4 build loaded it at 23:5x and ran the rail
+// test at 00:0x, so the page (rightly) put the newest prompt under "Yesterday" (1 Dec). A test that would start in the
+// last minute before midnight waits for the new day first; each one takes seconds, so its prompts and the page's
+// "today" are on one day.
+let NOW = Math.floor(Date.now() / 1000);
+beforeEach(async () => {
+  const midnight = new Date(); midnight.setHours(24, 0, 0, 0);
+  const left = midnight.getTime() - Date.now();
+  if (left < 60_000) await new Promise((done) => setTimeout(done, left + 1000));
+  NOW = Math.floor(Date.now() / 1000);
+});
 const AT = (n, count) => NOW - (count - n) * 2 * 3600;       // two hours apart: the earliest are yesterday's
 const PROMPT = (n) => `Prompt ${n}: ${"check the flat's lease ".repeat(1 + (n % 3))}`.trim();
 // A saved turn as the history snapshot carries it: its prompt, when it was sent, its answer.

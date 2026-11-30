@@ -166,6 +166,30 @@ class LiveControlTests(unittest.TestCase):
         self.assertFalse(any(e.get("type") == "command_rejected" for e in self.events), [e for e in self.events if e.get("type") == "command_rejected"])
         self.assertEqual(self.agent.config.model, "vision-model")
 
+    def test_a_model_change_answers_before_the_new_models_window_is_looked_up(self):
+        # His report (29 Nov): changing the model takes too long. The switch asked the provider for the new model's
+        # window (Ollama's /api/show reaches ollama.com for a :cloud model: 0.3-1.3 s measured 1 Dec) before it said
+        # model_changed, so the picker waited for a lookup it doesn't need. Now the answer comes first, then the window.
+        from dgc import sessions
+        self.agent.session_file = sessions.new_path(self.agent.config.project_root)
+        self.assertTrue(self.agent._persist())
+        before_lookup = []
+        def window_after_switch(previous, *, scoped=False):
+            with self.condition:
+                before_lookup.extend(e["type"] for e in self.events)
+            time.sleep(0.2)                           # a slow provider
+            self.agent.config.hold("context_size", 65536)
+            return 65536
+        contexts = []
+        self.backend._emit_context = lambda request_id=None: contexts.append(request_id)
+        self.backend._emit_config = lambda *a, **k: None
+        with patch.object(self.agent, "window_after_switch", side_effect=window_after_switch):
+            self.backend.dispatch({"type": "set_model", "route": "native", "model": "vision-model", "scope": "session",
+                                    "request_id": "model"})
+        self.assertIn("model_changed", before_lookup, "answered before the lookup started")
+        self.assertEqual(contexts, ["model"], "the window follows, tied to the same request")
+        self.assertIn('"vision-model"', Path(self.agent.session_file).read_text(), "the chat's new model is saved")
+
     def test_set_think_applies_while_a_turn_runs_and_announces_the_switch(self):
         entered = threading.Event()
         def chat(messages, **kwargs):

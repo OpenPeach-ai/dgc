@@ -226,12 +226,28 @@ class Safety(ProjectWorld, unittest.TestCase):
         (self.box() / ".git" / "config").write_text("[core]\n")
         (self.box() / "app.py").write_text("print(1)\n")
         [change] = self.changes()
+        self.assertNotIn(".env", [f["path"] for f in change["files"]], "what the project ignores isn't offered (0.52.5)")
         done = self.control("apply_pip_project_change", pip_id=self.pip["id"], change_id=change["id"],
                             expected_digest=change["digest"])
         self.assertEqual(done["result"]["applied"], ["app.py"])
-        self.assertEqual(sorted(h["path"] for h in done["result"]["held_back"]), [".env", ".git/config"])
+        self.assertEqual(sorted(h["path"] for h in done["result"]["held_back"]), [".git/config"])
         self.assertEqual((self.root / ".env").read_text(), "SECRET=never-copied\n")
         self.assertEqual((self.root / ".git" / "config").read_bytes(), before)
+
+    def test_what_the_pip_made_that_the_project_ignores_is_never_offered_links_included(self):
+        # The Reel 8 rehearsal (30 Nov): a Pip that made a virtual environment had its links offered as changes ("a link,
+        # not applied"), then held back at Apply, though the project's .gitignore leaves the folder out.
+        self.copy()
+        venv = self.box() / "node_modules" / ".bin"
+        venv.mkdir(parents=True)
+        os.symlink("/usr/bin/python3", venv / "python")
+        (self.box() / "node_modules" / "new.js").write_text("module.exports = 2\n")
+        (self.box() / ".env").write_text("SECRET=pip-made\n")
+        os.symlink("app.py", self.box() / "app_link.py")      # a link the project doesn't ignore: still said
+        (self.box() / "app.py").write_text("print(2)\n")
+        [change] = self.changes()
+        listed = {f["path"]: f["change"] for f in change["files"]}
+        self.assertEqual(listed, {"app.py": "modified", "app_link.py": "link"})
 
 
 class TheMessage(ProjectWorld, unittest.TestCase):

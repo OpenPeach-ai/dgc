@@ -90,7 +90,7 @@ class TheBridge(World):
     def test_nothing_is_added_without_a_plugin_or_for_another_cli(self):
         with bridge_mod.Bridge(FakeAgent([OWN]), "claude") as bridge:
             self.assertEqual((bridge.argv, bridge.env), ([], {}))
-        with bridge_mod.Bridge(FakeAgent([GMAIL]), "qwen") as bridge:
+        with bridge_mod.Bridge(FakeAgent([GMAIL]), "kimi") as bridge:     # no bridge for Kimi Code yet (Qwen: 0.52.5)
             self.assertEqual((bridge.argv, bridge.env), ([], {}))
 
     def test_the_socket_is_gone_after_the_turn(self):
@@ -150,6 +150,123 @@ class Helpers(World):
         self.assertNotIn("expect_minutes", args)
         self.assertIn("2 helpers finished", seen["answers"][0]["text"])
 
+    # 0.52.5: a skill marked to fork still ran as Claude's own helper with Agent, Task and Workflow off (measured 30 Nov,
+    # Claude Code 2.1.322: "forked execution"); denied by name it is refused and the model does the work itself.
+    def _skill(self, folder, name, fork=True, quoted=False):
+        folder.mkdir(parents=True)
+        context = ('context: "fork"\n' if quoted else "context: fork\n") if fork else ""
+        (folder / "SKILL.md").write_text(f"---\nname: {name}\ndescription: x\n{context}---\nDo it.\n")
+
+    def _skills_home(self):
+        home = Path(tempfile.mkdtemp(prefix="dgc-skills-"))
+        self.addCleanup(lambda: __import__("shutil").rmtree(home, ignore_errors=True))
+        skills = home / ".claude" / "skills"
+        self._skill(skills / "fanout", "fanout")
+        self._skill(skills / "plain", "plain", fork=False)
+        self._skill(skills / "synced" / "abc" / "research", "research")
+        project = home / "work" / "app"
+        self._skill(project / ".claude" / "skills" / "count-lines", "count-lines", quoted=True)
+        self._skill(home / "work" / ".claude" / "skills" / "review", "review")
+        plugin = home / ".claude" / "plugins" / "cache" / "market" / "tools" / "1.0"
+        (plugin / ".claude-plugin").mkdir(parents=True)
+        (plugin / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": "tools"}))
+        self._skill(plugin / "skills" / "split", "split")
+        self._skill(plugin / "skills" / "tidy", "tidy", fork=False)
+        (home / ".claude" / "plugins" / "installed_plugins.json").write_text(json.dumps(
+            {"version": 2, "plugins": {"tools@market": [{"scope": "user", "installPath": str(plugin)}]}}))
+        return home, project
+
+    def test_forking_skills_are_found_where_claude_code_reads_them(self):
+        home, project = self._skills_home()
+        self.assertEqual(bridge_mod.forking_skills(project, home),
+                         ["anthropic-skills:research", "count-lines", "fanout", "review", "tools:split"],
+                         "the user's, the synced ones, the project's and the folder above it, a plugin's; never a plain one")
+        self.assertEqual(bridge_mod.forking_skills(None, home / "nobody"), [], "no skills folder: nothing")
+
+    def test_claude_code_denies_each_forking_skill_by_name(self):
+        home, project = self._skills_home()
+        agent = HelperAgent([_task_schema()])
+        agent.config.project_root = str(project)
+        said = []
+        agent.ui = types.SimpleNamespace(info=said.append)
+        with patch.dict(os.environ, {"HOME": str(home)}):
+            with bridge_mod.Bridge(agent, "claude") as bridge:
+                flag = bridge.argv.index("--disallowedTools")
+                self.assertEqual(bridge.argv[flag + 1:flag + 4], ["Agent", "Task", "Workflow"])
+                for name in ("fanout", "count-lines", "review", "anthropic-skills:research", "tools:split"):
+                    self.assertIn(f"Skill({name})", bridge.argv[flag + 1:])
+                self.assertNotIn("Skill(plain)", bridge.argv)
+            self.assertEqual(said, ["Off this turn: anthropic-skills:research, count-lines, fanout, review, tools:split. They "
+                                    "start a helper of Claude Code's own, and helpers run on deepseek-v4.1-flash:cloud."])
+            with bridge_mod.Bridge(agent, "claude") as bridge:
+                self.assertIn("Skill(fanout)", bridge.argv, "still off on the next turn")
+            self.assertEqual(len(said), 1, "said once a session, not every turn")
+            same = HelperAgent([_task_schema(), GMAIL], helpers="")
+            same.config.project_root = str(project)
+            with bridge_mod.Bridge(same, "claude") as bridge:
+                self.assertFalse([part for part in bridge.argv if part.startswith("Skill(")],
+                                 "Same as Main: Claude Code keeps its own helpers, its skills too")
+
+    # 0.52.5: Qwen Code as Main ignored the Sub-agents choice too (its own `agent` tool). It takes no MCP server on its
+    # command line: a system settings file of DGC's, named for the turn, carries DGC's server and switches its helper off.
+    def _qwen_settings(self, bridge):
+        path = Path(bridge.env["QWEN_CODE_SYSTEM_SETTINGS_PATH"])
+        self.assertEqual(oct(path.stat().st_mode & 0o777), "0o600", "private: it names the relay's token")
+        return path, json.loads(path.read_text())
+
+    def test_qwen_code_gets_dgcs_task_and_its_own_helper_is_off(self):
+        agent = HelperAgent([_task_schema(), GMAIL])
+        admin = Path(tempfile.mkdtemp(prefix="dgc-qwen-admin-")) / "settings.json"
+        admin.write_text(json.dumps({"mcpServers": {"company": {"command": "company-mcp"}},
+                                     "tools": {"disabled": ["web_fetch"]}, "general": {"vimMode": True}}))
+        self.addCleanup(lambda: __import__("shutil").rmtree(admin.parent, ignore_errors=True))
+        with patch.dict(os.environ, {"QWEN_CODE_SYSTEM_SETTINGS_PATH": str(admin)}):
+            with bridge_mod.Bridge(agent, "qwen") as bridge:
+                self.assertTrue(bridge.helpers)
+                self.assertEqual(bridge.argv, [], "nothing on its command line")
+                path, settings = self._qwen_settings(bridge)
+                self.assertNotEqual(path, admin, "the machine's own file is never written")
+                server = settings["mcpServers"]["dgc"]
+                self.assertIs(server["trust"], True, "no prompt from Qwen: DGC's handler asks, by DGC's rules")
+                self.assertEqual(server["timeout"], 1200 * 1000, "a helper batch may take as long as the turn")
+                self.assertTrue(set(bridge.server.env()) <= set(server["env"]), "the relay finds this turn's server")
+                self.assertNotIn("QWEN_CODE_SYSTEM_SETTINGS_PATH", server["env"])
+                self.assertEqual(settings["mcpServers"]["company"], {"command": "company-mcp"}, "the machine's kept")
+                self.assertEqual(settings["tools"]["disabled"], ["agent", "web_fetch"], "its helper off, theirs kept")
+                self.assertIs(settings["general"]["vimMode"], True)
+                self.assertEqual(agent._offered_tool_names, {"task", "mcp__composio__GMAIL_FETCH_EMAILS"})
+                self.assertIs(agent._edit_checkpoints_required, False)
+            self.assertFalse(path.exists(), "gone after the turn")
+            self.assertEqual(json.loads(admin.read_text())["tools"]["disabled"], ["web_fetch"])
+
+    def test_qwen_same_as_main_keeps_its_own_helper_and_still_gets_dgcs_plugins(self):
+        agent = HelperAgent([_task_schema(), GMAIL], helpers="")
+        with patch.dict(os.environ, {"QWEN_CODE_SYSTEM_SETTINGS_PATH": str(Path(tempfile.gettempdir()) / "dgc-none.json")}):
+            with bridge_mod.Bridge(agent, "qwen") as bridge:
+                self.assertFalse(bridge.helpers)
+                _path, settings = self._qwen_settings(bridge)
+                self.assertEqual(list(settings["mcpServers"]), ["dgc"])
+                self.assertNotIn("tools", settings, "Same as Main: its own helper stays")
+                self.assertEqual(agent._offered_tool_names, {"mcp__composio__GMAIL_FETCH_EMAILS"})
+
+    # 0.52.5: a brief given as fields reached Work's handler unread through the bridge, so every brief was refused
+    # ("tasks[1] needs prompt"); Claude Code's (30 Nov) and Qwen Code's (1 Dec) live runs each lost a call to it.
+    def test_a_brief_given_as_fields_becomes_the_helpers_prompt_as_in_a_native_turn(self):
+        brief = lambda what: {"description": f"Fix {what}", "goal": f"Fix {what} so its test passes",
+                              "files": [f"{what}.py"], "done_when": "its quick test passes", "returns": "the diff"}
+        agent = HelperAgent([_task_schema()])
+        with bridge_mod.Bridge(agent, "claude") as bridge:
+            bridge.call("task", {"tasks": [brief("calc"), brief("words")]})
+            bridge.call("task", {"tasks": json.dumps([brief("calc"), brief("words")])})
+        for name, args in agent.calls:
+            self.assertEqual(name, "task")
+            self.assertIsInstance(args["tasks"], list, "a list sent as a JSON string is repaired")
+            for item, what in zip(args["tasks"], ("calc", "words")):
+                self.assertIn(f"Goal: Fix {what} so its test passes", item["prompt"])
+                self.assertIn("Done when: its quick test passes", item["prompt"])
+                self.assertNotIn("goal", item, "the record holds one brief: the prompt")
+        self.assertEqual(len(agent.calls), 2)
+
     def test_the_served_task_names_the_model_and_has_no_background(self):
         agent = HelperAgent([_task_schema()])
         served = bridge_mod.helper_schemas(agent, "claude")
@@ -195,7 +312,7 @@ class Helpers(World):
         agent = HelperAgent([_task_schema()], exposed=False)        # plan mode, or past the depth cap
         with bridge_mod.Bridge(agent, "claude") as bridge:
             self.assertEqual((bridge.argv, bridge.env), ([], {}))
-        self.assertEqual(bridge_mod.helper_schemas(HelperAgent([_task_schema()]), "qwen"), [])
+        self.assertEqual(bridge_mod.helper_schemas(HelperAgent([_task_schema()]), "kimi"), [])
 
     def test_the_turn_offers_exactly_what_it_serves_and_puts_the_old_set_back(self):
         agent = HelperAgent([_task_schema(), GMAIL])

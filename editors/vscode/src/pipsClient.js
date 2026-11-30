@@ -3249,10 +3249,22 @@ function projectSourceMarkup(){
  const sourceSays=`Work already started keeps the code it started with. ${draft.sourceMode==='current_tree'?'Each time you ask, it copies your saved files (not unsaved edits, and skipping files that may hold secrets) and reads the copy. Your files aren’t changed. This turns off its schedule and event triggers, and it can’t take part in handoffs. Its branch setting stays as it is until you switch back.':'It reads committed code from its branch or commit. Uncommitted changes aren’t included. Switching back doesn’t bring back a schedule or triggers; set them again in Schedule.'}`;
  return `<form id="source-form" class="section form"><h2>Source${infoTip('pipSourceSays','Source',sourceSays)}</h2><p class="settings-fact">Now: ${esc(sourcePolicyLabel(p.source_policy))}.</p><label for="sourceMode">Code it reads from now on</label><select id="sourceMode" data-draft="sourceMode" aria-describedby="pipSourceSays"><option value="committed_only"${draft.sourceMode==='committed_only'?' selected':''}>Committed code</option><option value="current_tree"${draft.sourceMode==='current_tree'?' selected':''}>Your current files · only when you ask</option>${draft.sourceMode==='unsupported'?'<option value="unsupported" selected>Not supported here</option>':''}</select>${draft.sourceMode==='current_tree'?'<p class="notice">Turns off its schedule and handoffs.</p>':''}${S.apiVersion>=50&&draft.sourceMode!=='unsupported'?sourceRulesMarkup(p):''}<button type="submit" class="primary"${S.busy||!usable()?' disabled':''}>Save</button>${S.sourceDraftVersion!==p.current_version?'<p class="notice">This Pip changed while you edited this. Reset and choose again.</p>':''}<div class="actions">${button('reset-source','Reset',S.busy||!usable())}</div></form>`;
 }
-function lifecycleMarkup(){
- if(S.apiVersion<16)return archived()?'<p class="muted">Update DGC to restore this archived Pip.</p>':'';
- if(!canLifecycle())return '<p class="notice">Refresh, then try again.</p>';
- return `<details data-details="pip-lifecycle"${archived()?' open':''}><summary>${archived()?'Restore archived Pip':'Archive Pip'}${infoTip('pipLifecycleSays',archived()?'Restore archived Pip':'Archive Pip',archived()?'Restore brings it back paused. Nothing runs until you resume it.':'Archiving keeps its chat, reports and history. Work in progress must finish or be stopped first, and handoffs waiting for you must be answered; nothing is cancelled for you.')}</summary>${personalPip()?'':`<p class="muted">Version ${S.pip.current_version}</p>`}${button(archived()?'restore-pip':'archive-pip',archived()?'Restore…':'Archive…',S.busy||!usable())}${archived()&&S.apiVersion>=68?`<p class="muted">Deletes it and its saved data.</p>${button('delete-archived-pip','Delete permanently…',S.busy||!usable(),'danger-text')}`:''}</details>`;
+// An archived Pip's page and its Settings: one padded group of rows, like a live Pip's page, a row per action with its
+// button at the end. (His screenshot, 30 Nov: the purpose, a native disclosure triangle, Restore… and the delete line sat
+// flush on the card's left edge while one line was indented, and the purpose ran into the right edge.)
+function archivedMarkup(){
+ const p=S.pip,off=S.busy||!usable(),dis=off?' disabled':'',version=personalPip()?'':` Version ${esc(p.current_version)}.`;
+ return `<div class="pip-page pip-archived"><section class="pip-page-group" aria-label="Archived">`
+  +`<div class="pip-page-row static"><span class="row-words"><strong>Archived${infoTip('pipArchivedSays','Archived','Its conversation and results are saved. Restore it to use it again.')}</strong>`
+  +`<small>${esc(p.goal||'')}</small><small>Its chat, reports and history are kept.${version}</small></span></div>`
+  // An older DGC can't restore one; a stale page refreshes first (as before: the version it would send is old).
+  +(S.apiVersion<16?`<div class="pip-page-row static"><span class="row-words"><small>Update DGC to restore this archived Pip.</small></span></div>`
+   :!canLifecycle()?`<div class="pip-page-row static"><span class="row-words"><small class="notice">Refresh, then try again.</small></span></div>`
+   :`<div class="pip-page-row static"><span class="row-words"><strong>Restore</strong><small>Brings it back paused. Nothing runs until you resume it.</small></span>`
+   +`<button type="button" id="restore-pip" class="quiet pill"${dis}>Restore…</button></div>`
+   +(S.apiVersion>=68?`<div class="pip-page-row static"><span class="row-words"><strong>Delete permanently</strong><small>Deletes it and its saved data. This can't be undone.</small></span>`
+   +`<button type="button" id="delete-archived-pip" class="quiet pill danger-text" aria-label="Delete permanently"${dis}>Delete…</button></div>`:''))
+  +`</section></div>`;
 }
 function reviewPermanentDelete(){
  if(!usable()||!archived()||S.apiVersion<68||!canLifecycle())return;
@@ -3350,7 +3362,7 @@ async function chooseOwner(session){
  finally{ownerState.busy=false;if(token===scope()&&S.selected===pip){render();$('pip-owner-change')?.focus();}}
 }
 function jobSettingsMarkup(){
-  if(archived())return `<section class="section"><h2>Archived${infoTip('pipArchivedSays','Archived','Its conversation and results are saved. Restore it to use it again.')}</h2><p class="goal">${esc(S.pip.goal)}</p>${lifecycleMarkup()}</section>`;
+  if(archived())return archivedMarkup();
   const p=S.pip,off=S.busy||!usable();
   const what=S.editingGoal?`<form id="revision-form" class="form">${field('revisionGoal','What should it do?',true)}<div class="actions"><button type="submit" class="primary"${off?' disabled':''}>Save</button>${button('cancel-goal','Cancel',S.busy,'quiet')}</div></form>`:`<p class="goal">${esc(p.goal)}</p>`;
   return `<section class="section"><div class="section-head"><h2>What it does</h2><div class="actions">${S.editingGoal?'':button('edit-goal','Edit',off,'quiet')}${S.apiVersion>=23?button('setup-in-chat','Change in chat',off,'quiet'):''}</div></div>${what}</section>`
@@ -7147,7 +7159,7 @@ async function loadShared(kind){
 }
 function pipPageMarkup(){
  const p=S.pip,off=S.busy||!usable(),look=profile(p.profile);
- if(archived())return `<section class="pip-page-group"><p class="goal">${esc(p.goal)}</p><p class="muted">Archived. Restore it to use it.</p>${lifecycleMarkup()}</section>`;
+ if(archived())return archivedMarkup();
  if(S.pipPage==='instructions')return instructionsMarkup({esc,goal:draft.pipInstructions,busy:off,pipName:p.name});
  if(S.pipPage==='character'){
   const own=SIMPLE_CHARACTERS.includes(p.pip_type)?p.pip_type:'core',body=draft.lookBody||own;

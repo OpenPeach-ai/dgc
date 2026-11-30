@@ -26,7 +26,10 @@ class BetterTools(unittest.TestCase):
                       # Decided 15 Nov: no list DGC keeps; it searches each time (awesome lists, GitHub by stars,
                       # Hugging Face by downloads). System tools pip and npm can't give come from micromamba
                       # (conda-forge) into its Files: its system is shared read-only, so apt can't run there.
-                      "sindresorhus/awesome", "sorted by stars", "sorted by downloads", "micromamba", "conda-forge"):
+                      "sindresorhus/awesome", "sorted by stars", "sorted by downloads", "micromamba", "conda-forge",
+                      # 0.52.5 (the Reel 8 rehearsal, 30 Nov): a Pip fetched micromamba into a project's copy, and
+                      # bin/micromamba was offered as a change to the user's project. Tools go in Tools/.
+                      "in Tools/", "never in projects/", "as a change to the user's project"):
             with self.subTest(words=words):
                 self.assertIn(words, said)
 

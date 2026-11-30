@@ -783,16 +783,26 @@ def _compare(store, copy) -> list:
             now = {}
             for rel, kind, size, mtime in _walk(box):
                 now[rel] = (kind, size, mtime)
+            # What the Pip made that the project itself leaves out is never a change: its .gitignore decides for a Git
+            # project, never_copied for a folder read as it is, and a link the same way as a file (the Reel 8 rehearsal,
+            # 30 Nov: a Pip's .venv links were offered as changes, then held back at Apply, though .venv is ignored).
+            new = [rel for rel in now if rel not in was]
+            ignored = set()
+            if new and not as_is:
+                try:
+                    ignored = _ignored(_project(store.registry, copy["workspace_id"])[1], new)
+                except RegistryError:
+                    ignored = set()
             out = []
             for rel in sorted(set(now) | set(was)):
                 old = was.get(rel)
                 kind, size, mtime = now.get(rel, ("missing", 0, 0))
+                if old is None and (rel in ignored or (as_is and never_copied(rel))):
+                    continue                                # (a .venv, a .env or build/ it made: never a change)
                 if kind in ("link", "other"):
                     out.append({"path": rel, "change": "link"})
                 elif leftover(rel):
                     continue                                # (a test run's __pycache__ is never a change, new or old)
-                elif as_is and old is None and never_copied(rel):
-                    continue                                # (a folder read as it is: a .env or build/ it made, never)
                 elif kind == "missing":
                     out.append({"path": rel, "change": "deleted"})
                 elif old is None:

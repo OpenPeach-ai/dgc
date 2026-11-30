@@ -19,23 +19,33 @@ Main"), the bridge also serves DGC's ``task``, and the CLI's own helper tool is 
 runs on the chosen model, behind DGC's approval rules, in a private checkout, and shows in the Agent map, exactly as with
 a native Main. The CLI waits for the call's answer, so a served ``task`` always runs in the foreground. With "Same as
 Main" nothing changes: the CLI keeps its own helpers, on its own plan.
+
+0.52.5: Qwen Code too (its own helper tool `agent` left unregistered; DGC's server named through a system settings file
+of DGC's for the turn), skills marked to fork denied by name for Claude Code, and a task call through the bridge read as
+a native turn reads it (a brief as fields made the helper's prompt). Kimi Code and Copilot still keep their own helpers.
 """
 from __future__ import annotations
 
 import copy
 import json
+import os
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 
 SERVER = "dgc"
 PREFIX = "mcp__"
 MAX_TOOLS = 400
-ENGINES = ("claude", "codex")
+ENGINES = ("claude", "codex", "qwen")
 HELPER = "task"                                  # DGC's own helper tool, served under its own name
 CLAUDE_OWN_HELPERS = ("Agent", "Task", "Workflow")  # Claude Code's helpers: Agent (Task before 2.1) and Workflow
 # (2.1.3: with Agent off, a live turn fanned out through Workflow instead, on Claude: 30 Nov)
 CODEX_OWN_HELPERS = "features.multi_agent=false"  # Codex's spawn_agent & co. (stable, on by default)
+QWEN_OWN_HELPERS = ("agent",)                    # Qwen Code's helper tool (core tool-names AGENT), 0.52.5
+# Qwen Code reads its system settings from here unless QWEN_CODE_SYSTEM_SETTINGS_PATH names another file (its docs).
+QWEN_SYSTEM_SETTINGS = {"darwin": "/Library/Application Support/QwenCode/settings.json",
+                        "win32": r"C:\ProgramData\qwen-code\settings.json"}
 _MISSING = object()
 
 
@@ -102,6 +112,97 @@ def helper_schemas(agent, engine_key: str, schemas: list | None = None) -> list:
                                    + f" Every helper runs {where}, and the call returns when they have all finished.")
         return [schema]
     return []
+
+
+def _front_matter(path: Path) -> dict:
+    """A SKILL.md's simple `key: value` front matter (only what deciding a fork needs)."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            text = handle.read(8192)
+    except OSError:
+        return {}
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return {}
+    out = {}
+    for line in lines[1:80]:
+        if line.strip() == "---":
+            break
+        key, sep, value = line.partition(":")
+        if sep and key and not key.startswith((" ", "\t")):
+            out[key.strip()] = value.strip().strip("\"'")
+    return out
+
+
+def _skills_in(folder: Path, prefix: str = "") -> list[str]:
+    names = []
+    try:
+        entries = sorted(folder.iterdir())
+    except OSError:
+        return names
+    for entry in entries:
+        meta = _front_matter(entry / "SKILL.md")
+        if meta.get("context", "").lower() == "fork":
+            name = meta.get("name") or entry.name
+            names.append(f"{prefix}:{name}" if prefix else name)
+    return names
+
+
+def forking_skills(project_root=None, home=None) -> list[str]:
+    """The skills Claude Code would run as helpers of its own, by the name its Skill tool takes them by: a SKILL.md with
+    `context: fork`, in the user's skills (~/.claude/skills, and the ones synced from claude.ai as anthropic-skills:),
+    the project's (.claude/skills in the folder and each one above it) and installed plugins' (plugin:skill).
+
+    Measured 30 Nov (Claude Code 2.1.322): with its Agent, Task and Workflow tools off, such a skill still ran as a helper
+    on Claude ("forked execution"); denied by name (Skill(<name>)) it is refused, and the model does the work itself."""
+    if home:
+        home = Path(home)
+        claude = home / ".claude"
+    else:
+        home = Path.home()
+        claude = Path(os.environ.get("CLAUDE_CONFIG_DIR") or home / ".claude")   # where Claude Code keeps its own
+    names = _skills_in(claude / "skills")
+    synced = claude / "skills" / "synced"
+    try:
+        for bundle in sorted(synced.iterdir()):
+            names += _skills_in(bundle, "anthropic-skills")
+    except OSError:
+        pass
+    if project_root:
+        folder = Path(project_root).resolve()
+        for at in (folder, *folder.parents):
+            if at == home or at == home.parent:
+                break
+            names += _skills_in(at / ".claude" / "skills")
+    try:
+        installed = json.loads((claude / "plugins" / "installed_plugins.json").read_text(encoding="utf-8"))
+        plugins = installed.get("plugins", {}) if isinstance(installed, dict) else {}
+    except (OSError, ValueError):
+        plugins = {}
+    for key, copies in sorted(plugins.items()):
+        for copy_ in copies if isinstance(copies, list) else []:
+            where = str((copy_ or {}).get("installPath") or "") if isinstance(copy_, dict) else ""
+            root = Path(where)
+            if not where or not root.is_dir():
+                continue
+            try:
+                name = json.loads((root / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8")).get("name")
+            except (OSError, ValueError, AttributeError):
+                name = None
+            names += _skills_in(root / "skills", str(name or key.split("@")[0]))
+    return sorted(set(names))
+
+
+def _qwen_system_settings() -> dict:
+    """The machine's own Qwen Code system settings (the file its environment names, else its usual place), so DGC's
+    file for a turn keeps them; {} when there are none or they can't be read."""
+    path = os.environ.get("QWEN_CODE_SYSTEM_SETTINGS_PATH") or QWEN_SYSTEM_SETTINGS.get(sys.platform,
+                                                                                   "/etc/qwen-code/settings.json")
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 def _schemas(agent) -> list:
@@ -172,9 +273,47 @@ class Bridge:
             if self.helpers:
                 # Its own helpers off, so every helper is DGC's, on the chosen model; and a helper batch may take as
                 # long as the turn itself before its call answers.
-                self.argv += ["--disallowedTools", *CLAUDE_OWN_HELPERS]
+                # A skill marked to fork runs as a helper of Claude's own through its Skill tool, past the three above
+                # (measured 30 Nov): each one found is denied by name, so the model does that work itself or hands it
+                # to DGC's helpers.
+                project = getattr(getattr(self.agent, "config", None), "project_root", None)
+                skills = forking_skills(project)
+                forks = [f"Skill({name})" for name in skills]
+                self.argv += ["--disallowedTools", *CLAUDE_OWN_HELPERS, *forks]
+                if skills and self.agent.__dict__.get("_forking_skills_said") != skills:
+                    # Said in the chat once a session (again if the list changes), so a refused skill reads as a
+                    # choice and not a fault (the live run's reply asked the user to "allow its permission rule").
+                    self.agent.__dict__["_forking_skills_said"] = skills
+                    info = getattr(getattr(self.agent, "ui", None), "info", None)
+                    if callable(info):
+                        model = helpers_model(self.agent)
+                        where = "where DGC Router sends them" if model == "DGC Router" else f"on {model}"
+                        info(f"Off this turn: {', '.join(skills)}. "
+                             f"{'They start' if len(skills) > 1 else 'It starts'} a helper of Claude Code's own, "
+                             f"and helpers run {where}.")
                 self.env["CLAUDE_CODE_DISABLE_WORKFLOWS"] = "1"
                 self.env["MCP_TOOL_TIMEOUT"] = str(budget * 1000)
+        elif self.engine_key == "qwen":
+            # Qwen Code takes no MCP server on its command line. Its system settings file is read over the user's and
+            # the project's settings, and a file of DGC's own is named for this turn (QWEN_CODE_SYSTEM_SETTINGS_PATH):
+            # the machine's own system settings, plus DGC's server (trusted: DGC's handler asks the user itself) and,
+            # with DGC's helpers, Qwen's own helper tool left unregistered (tools.disabled). Qwen adds a file's MCP
+            # servers to the user's own (shallow merge) and its disabled tools to theirs (union), so the user's setup
+            # is kept, and nothing of theirs is written.
+            self.folder = Path(tempfile.mkdtemp(prefix="dgc-plugins-"))
+            settings = _qwen_system_settings()
+            servers = dict(settings.get("mcpServers") or {}) if isinstance(settings.get("mcpServers"), dict) else {}
+            servers[SERVER] = {"command": relay[0], "args": relay[1:], "env": dict(self.env), "trust": True,
+                               "timeout": budget * 1000}
+            settings["mcpServers"] = servers
+            if self.helpers:
+                tools = dict(settings.get("tools") or {}) if isinstance(settings.get("tools"), dict) else {}
+                had = tools.get("disabled") if isinstance(tools.get("disabled"), list) else []
+                tools["disabled"] = sorted({str(name) for name in had} | set(QWEN_OWN_HELPERS))
+                settings["tools"] = tools
+            config = self.folder / "settings.json"
+            _private_write(config, json.dumps(settings))
+            self.env["QWEN_CODE_SYSTEM_SETTINGS_PATH"] = str(config)
         else:
             toml = json.dumps                     # a JSON string or array is TOML too (pip_brain.codex_argv)
             # Its calls on DGC's server need no approval from Codex, as Claude Code's --allowedTools says for it: DGC's
@@ -214,9 +353,21 @@ class Bridge:
                 arguments["background"] = False
         else:
             name = PREFIX + str(tool)
+        call = ToolCall(id=f"{'helper' if name == HELPER else 'plugin'}_{self.calls}", name=name, arguments=arguments)
+        if name == HELPER:
+            # What a native turn does to a task call as it arrives (agent's loop), so a CLI's call reads the same: a
+            # tasks list sent as a JSON string repaired, a brief given as fields (goal, done_when, returns) made the
+            # helper's prompt, and where each helper runs noted (its own model or connection, by the model's words).
+            # Without it every brief was refused ("tasks[1] needs prompt"): Claude Code's and Qwen Code's live runs
+            # each lost a call to it (30 Nov, 1 Dec).
+            from .agent import _compose_task_briefs, _repair_task_batches
+            _repair_task_batches([call])
+            _compose_task_briefs([call])
+            note = getattr(agent, "_note_router_hints", None)
+            if callable(note):
+                note([call])
         try:
-            out = agent._handle_call(ToolCall(id=f"{'helper' if name == HELPER else 'plugin'}_{self.calls}",
-                                              name=name, arguments=arguments))
+            out = agent._handle_call(call)
         except Exception as error:             # noqa: BLE001 - a failing tool is an answer, as natively
             out = f"error: {type(error).__name__}: {error}"
         text = agent._safe_text(str(out)) if hasattr(agent, "_safe_text") else str(out)

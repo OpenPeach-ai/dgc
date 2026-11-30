@@ -170,5 +170,70 @@ class NamedGoesThere(unittest.TestCase):
         self.assertEqual(harness.agent._steer_to_dgc_browser("browser", {"operation": "open", "url": "https://example.com"}), "")
 
 
+
+class MyBrowserTriesTheirChromeFirst(NamedGoesThere):
+    """0.52.5, the mirror of NamedGoesThere (his 27 Nov call: "a rule like the named-DGC-Browser one, not wording"):
+    about 1 in 20 "check my browser" asks went to dgc_browser first, past the order decided 26 Nov (their own Chrome
+    first, DGC Browser when that shows a sign-in or can't reach it). A turn whose message says "my browser" answers its
+    first dgc_browser open "use the browser tool first", once, before any browser call, asking nothing."""
+
+    def turn(self, harness, text):
+        from dgc.agent import names_dgc_browser, says_my_browser
+        agent = harness.agent
+        agent._named_dgc_browser, agent._dgc_browser_steered = names_dgc_browser(text), False
+        agent._said_my_browser, agent._browser_first_steered, agent._browser_tried = says_my_browser(text), False, False
+
+    def test_only_the_users_own_words_say_my_browser(self):
+        from dgc.agent import says_my_browser
+        for said in ("Check my browser: how many unread GitHub notifications?", "look in my own Chrome", "use my web browser",
+                     "is it open in our browser?"):
+            with self.subTest(said=said):
+                self.assertTrue(says_my_browser(said))
+        for said in ("Use the DGC browser: open https://example.com", "check my browser, the DGC browser one",
+                     "open example.com in a browser", "what browser is this",
+                     '<editor-context-json version="1">{"text": "check my browser"}</editor-context-json>\n\nfix the test'):
+            with self.subTest(said=said):
+                self.assertFalse(says_my_browser(said), "naming DGC Browser wins; an open file doesn't count")
+
+    def test_my_browser_the_first_dgc_browser_open_is_sent_to_the_browser_tool_once_and_asks_nothing(self):
+        harness = self.harness("default")
+        self.turn(harness, "Check my browser: how many unread GitHub notifications?")
+        out = harness.agent._handle_call(ToolCall("d1", "dgc_browser", {"op": "open", "url": "https://github.com/notifications"}))
+        self.assertIn("open this page with the browser tool first, signed_in true", out)
+        self.assertEqual([f for f in harness.stream.frames() if f["type"] == "permission_request"], [], "nothing asked")
+        denied = [f for f in harness.stream.frames() if f["type"] == "tool_denied"]
+        self.assertEqual([f.get("reason") for f in denied], ["your own Chrome first"], "a row says why it didn't run")
+        # Once: the next dgc_browser open is decided and run as any other (here DGC Browser can't open anything, so it
+        # says so: NothingToAsk), never steered again.
+        again = harness.agent._handle_call(ToolCall("d2", "dgc_browser", {"op": "open", "url": "https://github.com/notifications"}))
+        self.assertNotIn("browser tool first", again)
+        self.assertEqual(len([f for f in harness.stream.frames() if f["type"] == "tool_denied"]), 1, "steered once")
+
+    def test_after_the_browser_tool_was_tried_dgc_browser_runs(self):
+        harness = self.harness("default")
+        self.turn(harness, "Check my browser: how many unread GitHub notifications?")
+        self.assertEqual(harness.agent._steer_to_browser_first("browser", {"operation": "open", "signed_in": True,
+                                                                           "url": "https://github.com/notifications"}), "")
+        self.assertEqual(harness.agent._steer_to_browser_first("dgc_browser", dict(OPEN)), "", "the order was kept")
+
+    def test_not_said_not_an_open_named_a_helper_or_not_offered_runs_as_before(self):
+        cases = (("Open https://example.com and read its heading", {"op": "open", "url": "https://example.com"}, None, 0),
+                 ("Check my browser for it", {"op": "read"}, None, 0),
+                 ("Check my browser, the DGC browser", dict(OPEN), None, 0),
+                 ("Check my browser for it", dict(OPEN), {"dgc_browser", "read_file"}, 0),
+                 ("Check my browser for it", dict(OPEN), None, 1))
+        for text, args, offered, depth in cases:
+            with self.subTest(text=text, args=args, offered=offered, depth=depth):
+                harness = self.harness("default")
+                self.turn(harness, text)
+                if offered is not None:
+                    harness.agent._offered_tool_names = offered
+                harness.agent.depth = depth
+                self.assertEqual(harness.agent._steer_to_browser_first("dgc_browser", args), "")
+                self.assertFalse(harness.agent._browser_first_steered)
+
+    # The named-rule tests this class inherits run unchanged: "my browser" never touches them.
+
+
 if __name__ == "__main__":
     unittest.main()

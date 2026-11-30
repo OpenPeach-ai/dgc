@@ -77,6 +77,54 @@ async function open(width, opts = {}) {
   await p.waitForSelector(`[data-job="${PIP}"]`);
   return { p, close: () => context.close() };
 }
+// An archived Pip's page and its Settings (his screenshot, 30 Nov): the purpose, a native disclosure triangle, Restore…
+// and the delete line sat flush on the card's left edge while "Archived. Restore it to use it." was indented, and the
+// purpose ran into the right edge. Now one group of rows: every line starts on one left edge inside the card's padding,
+// nothing reaches its right edge, no native triangle.
+for (const width of [280, 320, 600]) {
+  test(`an archived Pip's page and Settings keep one left edge inside the card at ${width}px`, async t => {
+    if (skipOrFail(t)) return;
+    const { p, close } = await open(width, { archived: true });
+    try {
+      await p.click(`[data-job="${PIP}"]`);
+      // Its Settings tab: the Pip page (a Pip with a page, API 43) or the older Settings sections, both archivedMarkup.
+      await p.click('details[data-details="pip-menu"] > summary');
+      await p.click('[data-tab="job"]');
+      for (const view of [await p.evaluate(() => document.querySelector(".pip-page-body, .pip-page") ? "page" : "settings")]) {
+        await p.waitForSelector(".pip-archived:visible");
+        const m = await p.evaluate(() => {
+          const page = [...document.querySelectorAll(".pip-archived")].find((n) => n.offsetParent);
+          const card = page.querySelector(".pip-page-group").getBoundingClientRect();
+          const lines = [...page.querySelectorAll(".row-words > strong, .row-words > small")].map((n) => {
+            const range = document.createRange(); range.selectNodeContents(n);
+            const r = range.getClientRects()[0]; return { text: n.textContent.slice(0, 24), left: r.left, right: Math.max(...[...range.getClientRects()].map((x) => x.right)) };
+          });
+          const buttons = [...page.querySelectorAll("button:not(.info-tip):not([aria-describedby])")].filter((b) => b.id).map((b) => {
+            const r = b.getBoundingClientRect();
+            return { id: b.id, left: r.left, right: r.right, color: getComputedStyle(b).color, cut: b.scrollWidth > b.clientWidth + 0.5 };
+          });
+          const plain = getComputedStyle(page.querySelector("#restore-pip")).color;
+          return { card: { left: card.left, right: card.right }, lines, buttons, plain, details: page.querySelectorAll("details").length,
+                   scroll: document.documentElement.scrollWidth - innerWidth };
+        });
+        const lefts = m.lines.map((l) => l.left);
+        assert.ok(Math.max(...lefts) - Math.min(...lefts) <= 1, `${view} ${width}px: every line on one left edge (${JSON.stringify(m.lines)})`);
+        assert.ok(Math.min(...lefts) - m.card.left >= 10, `${view} ${width}px: inside the card's padding, not on its edge`);
+        for (const line of m.lines) assert.ok(line.right <= m.card.right - 10, `${view} ${width}px: "${line.text}" stays off the right edge`);
+        for (const b of m.buttons) {
+          assert.ok(b.left >= m.card.left + 10 && b.right <= m.card.right - 10, `${view} ${width}px: ${b.id} inside the card`);
+          assert.equal(b.cut, false, `${view} ${width}px: ${b.id}'s words fit its button (the first try read "Delete perm…")`);
+        }
+        assert.equal(m.details, 0, "no native disclosure triangle");
+        assert.ok(m.scroll <= 0, "no sideways scroll");
+        const del = m.buttons.find((b) => b.id === "delete-archived-pip");
+        assert.ok(del && del.color !== m.plain, "Delete permanently reads as the danger action, in the error colour");
+        if (process.env.DGC_SHOTS) await p.screenshot({ path: `${process.env.DGC_SHOTS}/pip-archived-${view}-${width}.png` });
+      }
+    } finally { await close(); }
+  });
+}
+
 for (const width of [320, 600]) {
   test(`archived Pip permanent deletion review fits at ${width}px`, async t => {
     if (skipOrFail(t)) return;

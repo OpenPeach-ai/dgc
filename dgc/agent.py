@@ -2383,6 +2383,15 @@ def names_dgc_browser(user_text) -> bool:
     return bool(_NAMES_DGC_BROWSER.search(_DGC_FRAMES.sub(" ", str(user_text or ""))))
 
 
+_SAYS_MY_BROWSER = re.compile(r"\b(?:my|our)\s+(?:own\s+)?(?:web\s+)?(?:browser|chrome)\b", re.IGNORECASE)
+
+
+def says_my_browser(user_text) -> bool:
+    """The user's own words in this message say "my browser" (or "my Chrome") and don't name DGC Browser."""
+    text = _DGC_FRAMES.sub(" ", str(user_text or ""))
+    return bool(_SAYS_MY_BROWSER.search(text)) and not _NAMES_DGC_BROWSER.search(text)
+
+
 class Agent(GoalLifecycle):
     @staticmethod
     def _mcp_client_capabilities(ui) -> dict:
@@ -9409,6 +9418,27 @@ class Agent(GoalLifecycle):
                 "dgc_browser tool instead. (If their message says not to use DGC Browser, call browser again: it "
                 "runs then.)")
 
+    def _steer_to_browser_first(self, name, args) -> str:
+        """The mirror of _steer_to_dgc_browser (0.52.5). The user said "my browser" and the model's first page this turn
+        went to dgc_browser, past the order decided 26 Nov: their own Chrome first (the browser tool, signed_in), then
+        DGC Browser when that shows a sign-in or can't reach their Chrome. About 1 in 20 "check my browser" asks did
+        this in the 27 Nov replays, whatever the wording. Once a turn, only before any browser call this turn, only
+        where browser was offered on this request: a second dgc_browser call runs."""
+        if name == "browser":
+            self._browser_tried = True
+            return ""
+        if (name != "dgc_browser" or self.depth != 0 or not getattr(self, "_said_my_browser", False)
+                or getattr(self, "_browser_first_steered", False) or getattr(self, "_browser_tried", False)
+                or not isinstance(args, dict) or str(args.get("op") or "").strip().lower() != "open"):
+            return ""
+        offered = getattr(self, "_offered_tool_names", None)
+        if offered is not None and "browser" not in offered:
+            return ""
+        self._browser_first_steered = True
+        return ("Not opened: the user said \"my browser\", so open this page with the browser tool first, signed_in true "
+                "(their own Chrome). Come back to dgc_browser if it shows a sign-in instead of what they mean, or can't "
+                "reach their Chrome.")
+
     def _cli_model_window(self) -> int:
         """The window of the CLI that is this chat's model in Dev Mode (dgc/work_cli.py), else 0. Cheap: settings only."""
         if self.depth != 0 or getattr(self.ui, "cli_model_enabled", False) is not True:
@@ -9449,6 +9479,9 @@ class Agent(GoalLifecycle):
             # DGC Browser once (_handle_call). Only a prompt the user typed: a goal's later turns, a wake, a continue no.
             self._named_dgc_browser = source == "prompt" and names_dgc_browser(user_text)
             self._dgc_browser_steered = False
+            # "my browser": its first page goes to the browser tool, the user's own Chrome, before DGC Browser (once).
+            self._said_my_browser = source == "prompt" and says_my_browser(user_text)
+            self._browser_first_steered = self._browser_tried = False
         self._heard()                               # the user's prompt (or the wake) starts the clock
         if self.depth == 0:
             # A new top-level turn: the approval and its "Execute the plan now" tool result are
@@ -11737,6 +11770,10 @@ class Agent(GoalLifecycle):
         steer = self._steer_to_dgc_browser(name, args)
         if steer:
             self.ui.tool_denied(name, display_args, "you asked for DGC Browser", call_id)
+            return steer
+        steer = self._steer_to_browser_first(name, args)
+        if steer:
+            self.ui.tool_denied(name, display_args, "your own Chrome first", call_id)
             return steer
         decision, reason = perms.decide(name, policy_args)
         browser_closed = ""

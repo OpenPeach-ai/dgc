@@ -90,12 +90,16 @@ class WorkspaceSessionTests(unittest.TestCase):
 
     def test_disabled_agent_keeps_legacy_transcript_without_registry(self):
         self.cfg.data["pips_enabled"] = False
-        agent, _ = self.agent()
-        agent.session_file = sessions.new_path(self.root)
-        self.assertTrue(agent._persist())
+        # Its save never opens the workspace registry: checked on the call, not by whether ~/.dgc/pips exists here (in
+        # the full suite another test's leftover thread wrote that folder into this test's HOME: the local full run on
+        # b34ed7be, 30 Nov; this test passes alone).
+        with patch.object(identities, "WorkspaceRegistry", wraps=WorkspaceRegistry) as opened:
+            agent, _ = self.agent()
+            agent.session_file = sessions.new_path(self.root)
+            self.assertTrue(agent._persist())
+        opened.assert_not_called()
         record = sessions.load_record(agent.session_file, self.root)
         self.assertNotIn("workspace_id", record)
-        self.assertFalse((self.home / ".dgc" / "pips").exists())
 
     def test_association_error_warns_once_and_does_not_break_chat(self):
         agent, notes = self.agent()

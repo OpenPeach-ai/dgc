@@ -9848,11 +9848,6 @@ class Backend:
                 else:
                     self.config.set("model", cmd["model"])
             self.agent.refresh_client()
-            # The previous model keeps the window chosen for it; the new one gets its own (remembered,
-            # reported, or recommended for a local model), never just a name-table guess.
-            switch_window = getattr(self.agent, "window_after_switch", None)
-            context_changed = bool(cmd.get("model") and callable(switch_window)
-                                   and switch_window(previous, scoped=session_route))
             if session_route and not self.agent._persist(shared=True):
                 self.config.data = route_before['data']
                 self.config._ephemeral_keys = route_before['ephemeral']
@@ -9875,6 +9870,15 @@ class Backend:
                 self.em.emit("info", message=(
                     f"Model → {shown_model} · applies from the next model request"
                     if self._busy() else f"Switched to {shown_model}"))
+            # The previous model keeps the window chosen for it; the new one gets its own (remembered,
+            # reported, or recommended for a local model), never just a name-table guess. Worked out after the
+            # answer: it may ask the provider (an Ollama :cloud model's /api/show reaches ollama.com), and the model
+            # picker waited for it: 0.3-1.3 s on a first switch, measured 1 Dec (his report: switching is slow).
+            switch_window = getattr(self.agent, "window_after_switch", None)
+            context_changed = bool(cmd.get("model") and callable(switch_window)
+                                   and switch_window(previous, scoped=session_route))
+            if context_changed and session_route:
+                self.agent._persist(shared=True)     # the window this chat now has (its model is saved above)
             # A model refresh can change the provider-advertised effective limit even when the
             # configured recommendation happens to be identical. Never leave the editor meter on
             # the prior model's window.
