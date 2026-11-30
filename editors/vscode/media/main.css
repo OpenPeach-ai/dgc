@@ -823,9 +823,11 @@ body.hide-reasoning .msg.dgc > .role + .disclosure + .reasoning + .msg.user { ma
 :is(.md-link, .chip.made-file)[data-file-kind]::before {
   font-family: seti; font-size: 1.32em; font-weight: normal; font-style: normal;
   /* Seti draws its glyphs high in the em box (their ink centre ~0.5em above the baseline) with ~0.17em of empty side on
-     each side: -0.25em puts the ink on the middle of the text, and the margins take back most of the empty sides
-     (the Markdown mark floated above the line, with a wide gap after it: 21 Nov). */
-  line-height: 1; display: inline; vertical-align: -0.25em;   /* inline: it never wraps away from its name */
+     each side; the margins take back most of the empty sides (the Markdown mark floated above the line, with a wide gap
+     after it: 21 Nov). -0.31em puts the mark's ink centre on the middle of the name's lowercase letters (x-height), the
+     line a file name reads on: at -0.25em it spanned baseline to ascender and sat ~1px high beside "calc.py" (30 Nov;
+     measured in Chrome, file-mark-alignment-browser.test.mjs). */
+  line-height: 1; display: inline; vertical-align: -0.31em;   /* inline: it never wraps away from its name */
   margin: 0 0.06em 0 -0.1em; color: var(--fk-neutral); text-decoration: none;
   content: "\e023";                                 /* seti _default */
 }
@@ -880,7 +882,10 @@ body.hide-reasoning .msg.dgc > .role + .disclosure + .reasoning + .msg.user { ma
 .chip.made-file:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 2px; }
 .chip.made-file .chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip.made-file .chip-size { color: var(--faint); font-variant-numeric: tabular-nums; flex: none; }
-.chip.made-file[data-file-kind]::before { vertical-align: -1px; margin-right: 0; }
+/* A flex item: vertical-align does nothing here (the -1px it had never applied), and centring its box put the mark's ink
+   about 1px above the label's lowercase letters (30 Nov, measured in Chrome at the chip's 11px). The nudge puts its middle
+   on theirs, as a file link's is (file-mark-alignment-browser.test.mjs). */
+.chip.made-file[data-file-kind]::before { position: relative; top: 0.07em; margin-right: 0; }
 /* What the model said the file is, on the chip itself: before, it was only in the hover label. */
 .chip.made-file .chip-caption { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1000 auto; }
 /* With a caption the name keeps its whole width (up to 60%): flex shrinks by weight, so even a caption that gives way
