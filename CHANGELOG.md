@@ -4,6 +4,31 @@ Release notes for the `dgc` command-line tool and `dgc serve`. The VS Code exten
 [changelog](editors/vscode/CHANGELOG.md), and so does the SDK ([sdk/CHANGELOG.md](sdk/CHANGELOG.md)).
 Earlier releases are listed at <https://vibedgc.com/changelog>.
 
+## 0.52.5 — 2026-12-01
+
+- **Helpers run on the model you chose for them with Qwen Code as Main, too.** Qwen Code started helpers of its own on
+  its own model and your plan; for each such turn DGC now gives it DGC's helper tool and leaves its own unregistered,
+  through a settings file of DGC's that Qwen Code reads over yours for that turn only. Your Qwen settings and MCP
+  servers are kept, and nothing of yours is written. Kimi Code and Copilot still keep their own helpers.
+- **A helper brief given as fields works through Claude Code, Codex and Qwen Code.** A brief written as goal, done when
+  and what to return was refused once ("needs prompt") on the way through the app, so each helper batch cost a retry; a
+  helper's own model or connection asked for in words was ignored there too. Both are read as in a native turn.
+- **Claude Code's skills that start their own helper are off while DGC runs the helpers.** A skill marked to fork still
+  started a helper of Claude Code's own, on Claude, with its other helper tools off. Each one found in your skills, the
+  project's and your plugins' is now off for those turns, and the chat says so once.
+- **A model change answers at once.** Switching to a model for the first time waited while DGC asked its provider for
+  the model's context window (up to about 1.3 s for an Ollama cloud model) before saying the model had changed. The
+  change is said first; the window follows.
+- **"Check my browser" tries your own Chrome first, every time.** About 1 in 20 such asks opened DGC Browser before
+  trying your Chrome. A turn whose message says "my browser" now sends its first DGC Browser open to the browser tool
+  once, as a message naming DGC Browser does the other way.
+- **A page's question never stays open after a Pip's run ends.** When the browser was slow to answer the Cancel, DGC
+  forgot the question while the page stayed blocked, and the next step on that page waited 30 seconds for nothing. The
+  Cancel is sent again with a longer wait, and a question still open stays known, so a step there refuses at once.
+- **A Pip's changes leave out what your project ignores.** A virtual environment a Pip made, and its links, were listed
+  as changes (then held back at Apply) although your .gitignore leaves them out. Tools a Pip fetches for itself now go
+  in its own Tools folder, never inside a project's copy.
+
 ## 0.52.4 — 2026-11-30
 
 - **Helpers run on the model you chose for them, with Claude Code or Codex as Main.** With a subscription app as the

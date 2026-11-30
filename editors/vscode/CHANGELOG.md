@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.36.5 — 2026-12-01
+
+- **An archived Pip's page lines up.** Its purpose, Restore and Delete sat on the card's edge while one line was
+  indented, behind a plain disclosure triangle. The page is now one group of rows, like a live Pip's page, each action
+  with its button at the end, on one left edge at every width.
+- **The model picker answers at once** when you switch to a model for the first time (see the CLI changelog). This
+  extension needs CLI 0.52.5 or newer.
+
 ## 0.36.4 — 2026-11-30
 
 - **A file's mark never draws as an empty box.** A file named in a reply wears its kind's mark from a small icon font,
