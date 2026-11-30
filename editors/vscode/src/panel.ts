@@ -12121,7 +12121,7 @@ export class DgcViewProvider implements vscode.WebviewViewProvider {
     // model-images-never-render.test.mjs is what holds it still now that the CSP no longer would.
     // frame-src: only a plugin's card, at the loopback address DGC's backend serves it from (dgc/mcp_apps.py). Nothing
     // else on this page frames anything; a remote window's forwarded address is loopback too.
-    const csp = `default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}'; font-src ${webview.cspSource}; img-src ${webview.cspSource} data: blob: https:; media-src blob:; frame-src http://127.0.0.1:* http://localhost:*;`;
+    const csp = `default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}'; font-src ${webview.cspSource} data:; img-src ${webview.cspSource} data: blob: https:; media-src blob:; frame-src http://127.0.0.1:* http://localhost:*;`;
     const favicons = vscode.workspace.getConfiguration("dgc").get<boolean>("linkFavicons", true) ? "on" : "off";
     const draftScope = this.draftScope();
     // Where this page is (#3): "home" is the side bar's Sessions home, "tab" a session's editor tab

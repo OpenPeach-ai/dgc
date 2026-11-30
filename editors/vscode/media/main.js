@@ -3563,8 +3563,16 @@
   const agentsSettingsWords = () => (agentsModel.router ? "DGC Router" : agentsModel.settings_model || "");
   function agentsWords() {
     if (agentsModel.own) return `${agentsModel.model || "its own model"} · ${agentsWhere()}`;
-    const settings = agentsSettingsWords();
-    return settings ? `Same as settings · ${settings}` : "Same as this session’s model";
+    const settings = agentsSettingsWords(), cli = cliHelpersWords();
+    return settings ? `Same as settings · ${settings}` : cli ? `Same as Main · ${cli}` : "Same as this session’s model";
+  }
+  /** With a subscription app as Main and no model chosen for helpers (0.52.4): the app's own helpers run, on the user's
+   *  plan. Choosing a model here makes them DGC's (subscription_bridge serves DGC's task and switches the app's off). */
+  function cliHelpersWords() {
+    if (!lastModelMenu?.subscription) return "";
+    const row = (lastModelMenu.routes || []).find((r) => r.key === lastModelMenu.currentRouteKey && r.kind === "subscription");
+    const name = String(row?.label || "").split(" (")[0].split(" · ")[0].trim() || subscriptionName();
+    return `${name}’s own helpers, on your plan`;
   }
   /** Whether a provider row is where the session's own agents model runs. */
   function agentsOn(row) {
@@ -3737,7 +3745,8 @@
   function agentsConnections() {
     const m = lastModelMenu, same = !agentsModel.own, settings = agentsSettingsWords();
     // What Settings' choice is now (Settings' model, DGC Router, or this chat's own model when Settings names none).
-    const sameWhat = agentsModel.router ? "Now: DGC Router, which picks a free worker for each sub-agent" : settings ? `Now: ${settings}` : "Now: same as this session’s model";
+    const cli = cliHelpersWords();
+    const sameWhat = agentsModel.router ? "Now: DGC Router, which picks a free worker for each sub-agent" : settings ? `Now: ${settings}` : cli ? `Now: ${cli}` : "Now: same as this session’s model";
     const first = { id: "agents:settings", name: "Settings’ choice", tip: "Settings’ choice", mark: "dgc", badge: "", current: same, loaded: true,
       sections: [{ title: "", rows: [{ value: "same", name: "Settings’ choice", desc: sameWhat, title: `Settings’ choice. ${sameWhat}`, current: same }] }] };
     return [first, ...m.routes.filter((row) => row.kind !== "plan_offer").map((row) => {

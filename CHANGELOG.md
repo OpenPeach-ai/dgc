@@ -4,6 +4,21 @@ Release notes for the `dgc` command-line tool and `dgc serve`. The VS Code exten
 [changelog](editors/vscode/CHANGELOG.md), and so does the SDK ([sdk/CHANGELOG.md](sdk/CHANGELOG.md)).
 Earlier releases are listed at <https://vibedgc.com/changelog>.
 
+## 0.52.4 — 2026-11-30
+
+- **Helpers run on the model you chose for them, with Claude Code or Codex as Main.** With a subscription app as the
+  session's main model and a Sub-agents model chosen (or DGC Router on), the app started helpers of its own on its own
+  model and your plan: Claude Code's Agent and Workflow tools, Codex's multi-agent tools. The model you chose was never
+  used, and the Agent map showed none of them. For each such turn DGC now gives the app DGC's own helper tool and
+  switches the app's own off, so every helper runs on your chosen model in a private checkout, behind DGC's approvals,
+  and shows in the Agent map. Their work lands in your project as the app's own edits do. With Same as Main the app
+  keeps its own helpers, and the Sub-agents tab says so.
+- **DGC's tools are there from the start of a Claude Code turn.** Started from a Claude Code terminal, DGC passed on
+  that terminal's MCP_CONNECTION_NONBLOCKING, so a turn could begin before DGC's tools were connected and the model said
+  it had none. Claude Code now waits for them.
+- **A turn on a subscription app offers exactly the tools DGC serves it.** The list left by an earlier turn on another
+  model could refuse a plugin call as "not offered on this request".
+
 ## 0.52.3 — 2026-11-29
 
 - **Pips draw cards in their chat.** Asked to put an audit or a status in a card, a Pip on a local or API model answered

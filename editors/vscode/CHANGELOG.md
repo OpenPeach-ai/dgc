@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.36.4 — 2026-11-30
+
+- **A file's mark never draws as an empty box.** A file named in a reply wears its kind's mark from a small icon font,
+  which the panel fetched only when the first file link appeared. In Cursor over Remote-SSH that fetch could fail, and
+  the mark drew as an empty box in its colour, as in "Written to [box] docs/plan.md". The font is now inside the panel's
+  stylesheet, so nothing is fetched; if a page still can't use it, the marks are left out instead.
+- **Sub-agents says whose helpers run.** With Claude Code or Codex as Main and nothing chosen for Sub-agents, the tab
+  said "Same as this session's model"; it now says "Claude Code's own helpers, on your plan". Choosing a model there
+  makes them DGC's helpers, on that model (see the CLI changelog). This extension needs CLI 0.52.4 or newer.
+
 ## 0.36.3 — 2026-11-29
 
 - **A goal's Clear says it's working, not "timed out".** In a long session a Clear or Pause can take seconds; the panel

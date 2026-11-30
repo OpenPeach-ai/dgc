@@ -157,6 +157,23 @@ test("Work: with DGC Router on, Settings' choice is the Router; a session's own 
   assert.deepEqual(own.errors, []);
 });
 
+// 0.52.4 (30 Nov): Claude Code as Main, nothing chosen for Sub-agents, and its own helpers ran on Opus on the user's
+// plan while the tab said "same as this session's model". It now says whose helpers they are; choosing a model makes
+// them DGC's (dgc/subscription_bridge.py).
+test("Work: with a subscription app as Main and nothing chosen, Sub-agents says the app's own helpers run, on the plan", () => {
+  const a = opened(AGENTS({ model: "", settings_model: "" }), { subscription: true, currentRouteKey: "subscription_claude" });
+  assert.equal(a.says(), "Same as Main · Claude Code’s own helpers, on your plan");
+  a.row().click();
+  assert.equal(a.p.desc("Settings’ choice"), "Now: Claude Code’s own helpers, on your plan");
+  const codex = opened(AGENTS({ model: "", settings_model: "" }), { subscription: true, currentRouteKey: "codex" });
+  assert.equal(codex.says(), "Same as Main · Codex’s own helpers, on your plan");
+  const chosen = opened(AGENTS(), { subscription: true, currentRouteKey: "subscription_claude" });
+  assert.equal(chosen.says(), "Same as settings · qwen3-coder", "a model chosen in Settings: DGC's helpers on it");
+  const native = opened(AGENTS({ model: "", settings_model: "" }));
+  assert.equal(native.says(), "Same as this session’s model", "a model DGC drives: unchanged");
+  assert.deepEqual([...a.errors, ...codex.errors], []);
+});
+
 test("Work: a session's own agents model is on the model button's tooltip and its label; following Settings adds nothing", () => {
   const v = makeDom();
   v.send({ type: "state", state: { model: "qwen3.8:27b", mode: "default", think: "off" } });

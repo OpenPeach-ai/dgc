@@ -487,3 +487,16 @@ export function render(source: string, options: { cards?: boolean; previews?: bo
   // The env carries the source so a block rule can quote it back exactly (see quoteSource).
   return parser.render(cleaned, { src: cleaned, cards: options?.cards === true, previews: options?.previews === true });
 }
+
+/** The file marks' font is inline in main.css (0.52.4), so it is there at once. If this page still can't use it (a
+ *  policy without font-src data:, a font the browser refuses), the marks are hidden rather than drawn as empty boxes:
+ *  30 Nov, in Cursor over Remote-SSH, "Written to [box] docs/plan.md". Called once when this module loads. */
+export function watchFileGlyphs(doc: Document | undefined = (globalThis as { document?: Document }).document): void {
+  const fonts = (doc as (Document & { fonts?: FontFaceSet }) | undefined)?.fonts;
+  if (!doc || !fonts || typeof fonts.load !== "function") return;
+  const hide = () => doc.documentElement.classList.add("no-file-glyphs");
+  fonts.load("16px seti", "").then(
+    (faces) => { if (!faces.length || !fonts.check("16px seti", "")) hide(); },
+    hide);
+}
+watchFileGlyphs();

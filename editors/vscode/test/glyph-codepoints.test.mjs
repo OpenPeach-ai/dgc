@@ -115,3 +115,37 @@ test("no two kinds silently share a glyph", () => {
     assert.ok(related, `unrelated kinds share a glyph, so they are indistinguishable — ${line}`);
   }
 });
+
+// 0.52.4 (30 Nov, Cursor over Remote-SSH): "Written to [box] docs/plan.md". main.css fetched the font from ./seti.woff,
+// which happened only when the first file link appeared, and there that late fetch failed: every mark drew as an empty
+// box in its colour. The font is now inside main.css, so nothing is fetched; it must be seti.woff's own bytes.
+test("main.css carries seti.woff's own bytes and fetches no font file", () => {
+  const { font_sha256 } = setiCodepoints();
+  const face = /@font-face\s*\{[^}]*font-family:\s*seti;[^}]*\}/.exec(mainCss)?.[0] ?? "";
+  assert.ok(face, "main.css should declare the seti face");
+  const data = /src:\s*url\("data:font\/woff;base64,([A-Za-z0-9+/=]+)"\)\s*format\("woff"\)/.exec(face);
+  assert.ok(data, "the seti face should be an inline woff (data: URL), not a file fetched later");
+  assert.equal(createHash("sha256").update(Buffer.from(data[1], "base64")).digest("hex"), font_sha256,
+    "the inline font must be media/seti.woff exactly (re-embed it when the font changes)");
+  assert.doesNotMatch(face, /url\("\.\/seti\.woff"\)/, "no late fetch of the font file");
+});
+
+// Every panel that loads main.css allows the inline font, or the marks are hidden there (never boxes).
+test("each panel that loads main.css allows font-src data:", () => {
+  const missing = [];
+  for (const file of ["panel.ts", "chatdgc.ts", "artifacts.ts"]) {
+    const src = readFileSync(here + "../src/" + file, "utf8");
+    // Wherever the policy is written (inline in the meta tag, or built in a `csp` string first, as panel.ts does).
+    const directives = [...src.matchAll(/font-src([^;"`]*)/g)].map((m) => m[1]);
+    assert.ok(directives.length, `${file} should declare font-src`);
+    for (const fonts of directives) if (!/\bdata:/.test(fonts)) missing.push(`${file}: font-src${fonts}`);
+  }
+  assert.deepEqual(missing, [], "these policies would block the inline font:\n  " + missing.join("\n  "));
+});
+
+test("a page that still can't use the font hides the marks instead of drawing boxes", () => {
+  assert.match(mainCss, /\.no-file-glyphs :is\(\.md-link, \.chip\.made-file\)\[data-file-kind\]:not\(\[data-file-kind="folder"\]\)::before \{ content: none; \}/);
+  const md = readFileSync(here + "../src/markdown.ts", "utf8");
+  assert.match(md, /fonts\.load\("16px seti"/, "the markdown module checks the font once it loads");
+  assert.match(md, /classList\.add\("no-file-glyphs"\)/);
+});
