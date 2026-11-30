@@ -49,5 +49,5 @@ and the archive's SHA-256) on vibedgc.com and on its GitHub release, and the ins
 archive whose checksum doesn't match. A release that the tagged-release workflow publishes itself
 also carries a GitHub build-provenance attestation, which
 `gh attestation verify dgc.tar.gz --repo OpenPeach-ai/dgc` checks; 0.50.1 is the latest that has
-one. Releases 0.51.0 to 0.52.2 have none: that workflow's test run failed on each of their tags, and
+one. Releases 0.51.0 to 0.52.3 have none: that workflow's test run failed on each of their tags, and
 each was published by hand from its tagged commit.
