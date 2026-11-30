@@ -2586,9 +2586,11 @@ test("a finished turn's Tasks card folds into its Worked for row", () => {
 });
 
 test("a file link's icon sits on the middle of the text and wraps with its name", () => {
-  // Seti's ink centre is ~0.5em above the baseline: -0.17em left the Markdown mark floating above the line (21 Nov).
+  // Seti's ink centre is ~0.5em above the baseline: -0.17em left the Markdown mark floating above the line (21 Nov), and
+  // -0.25em centred it on capital letters, ~1px above a lowercase name's middle (30 Nov). The drawn ink is measured in
+  // Chrome by file-mark-alignment-browser.test.mjs; this holds the rule it measured.
   const rule = mainCss.match(/:is\(\.md-link, \.chip\.made-file\)\[data-file-kind\]::before \{[^}]*\}/)?.[0] || "";
-  assert.match(rule, /vertical-align: -0\.25em/);
+  assert.match(rule, /vertical-align: -0\.31em/);
   assert.match(rule, /display: inline;/, "inline: no break between the icon and its name");
   assert.match(rule, /margin: 0 0\.06em 0 -0\.1em/, "the glyph's empty sides taken back");
 });
