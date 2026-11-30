@@ -16,6 +16,10 @@ Earlier releases are listed at <https://vibedgc.com/changelog>.
 - **DGC's tools are there from the start of a Claude Code turn.** Started from a Claude Code terminal, DGC passed on
   that terminal's MCP_CONNECTION_NONBLOCKING, so a turn could begin before DGC's tools were connected and the model said
   it had none. Claude Code now waits for them.
+- **"Always allow edits in this project" saves every edit tool's rule.** The card saved the asking tool's rule, then
+  "That can't be done while a reply is running" appeared three times and the rules for DGC's other edit tools over the
+  same folder were never saved, so the next edit by another tool asked again. Permission rules are now taken while a
+  reply runs: a rule only shapes the next decision, as the card's own does.
 - **A turn on a subscription app offers exactly the tools DGC serves it.** The list left by an earlier turn on another
   model could refuse a plugin call as "not offered on this request".
 

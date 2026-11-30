@@ -737,7 +737,11 @@ _BUSY_MUTATIONS = {
     # saved under the same lock as that turn's saves (Agent.name_session).
     "resolve_retained_task", "reload_skills", "create_skill", "install_skill", "generate_handoff",
     "upsert_mcp_server", "remove_mcp_server", "reload_mcp_servers", "set_mcp_enabled", "reconnect_mcp_server", "mcp_command",
-    "add_permission_rule", "remove_permission_rule", "add_memory",
+    # add_permission_rule and remove_permission_rule are absent (0.52.4): a rule only shapes the NEXT permission decision,
+    # as an Allow card's own Always rule does (saved mid-turn by the turn that asked). Refused, "Always allow edits in
+    # this project" saved the asking tool's rule and drew "That can't be done while a reply is running" three times for
+    # the other edit tools' rules over the same folder, which were never saved (30 Nov live check; since 16 Nov).
+    "add_memory",
     # Continuing an interrupted turn is offered on an idle chat; while a turn runs there is
     # nothing interrupted to continue.
     "resume_turn",

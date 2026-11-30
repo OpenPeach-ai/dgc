@@ -115,5 +115,16 @@ class TheEditorLists(unittest.TestCase):
         self.assertEqual(calls, [1])
 
 
+
+class WhileAReplyRuns(unittest.TestCase):
+    """0.52.4 (30 Nov live check): "Always allow edits in this project" on an Allow card, which only shows while a reply
+    runs, sends the other edit tools' rules beside the card's own. They were refused as busy, three red lines, and never
+    saved. A rule only shapes the next permission decision, so it is taken mid-turn like the card's own Always."""
+
+    def test_rules_are_not_refused_while_a_turn_runs(self):
+        from dgc import headless
+        self.assertFalse({"add_permission_rule", "remove_permission_rule"} & set(headless._BUSY_MUTATIONS))
+
+
 if __name__ == "__main__":
     unittest.main()
