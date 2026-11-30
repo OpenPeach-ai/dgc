@@ -177,9 +177,13 @@ class Bridge:
                 self.env["MCP_TOOL_TIMEOUT"] = str(budget * 1000)
         else:
             toml = json.dumps                     # a JSON string or array is TOML too (pip_brain.codex_argv)
+            # Its calls on DGC's server need no approval from Codex, as Claude Code's --allowedTools says for it: DGC's
+            # handler asks the user itself, by DGC's rules. Without it, Codex in default mode (approvals "never")
+            # refused every DGC tool: "rejected because it requires approval" (live check, 30 Nov), as a Pip's run says.
             self.argv = ["-c", f"mcp_servers.{SERVER}.command=" + toml(relay[0]),
                          "-c", f"mcp_servers.{SERVER}.args=" + toml(relay[1:]),
-                         "-c", f"mcp_servers.{SERVER}.env_vars=" + toml(sorted(self.env))]
+                         "-c", f"mcp_servers.{SERVER}.env_vars=" + toml(sorted(self.env)),
+                         "-c", f'mcp_servers.{SERVER}.default_tools_approval_mode="approve"']
             if self.helpers:
                 self.argv += ["-c", f"mcp_servers.{SERVER}.tool_timeout_sec={budget}", "-c", CODEX_OWN_HELPERS]
         # What this turn offers, so Work's handler refuses anything else (the twin of a native request's

@@ -82,6 +82,8 @@ class TheBridge(World):
         result, argv, seen = self.turn("codex", agent)
         self.assertTrue(result.get("ok"), result)
         self.assertIn("mcp_servers.dgc.command", seen["config"])
+        self.assertEqual(seen["config"].get("mcp_servers.dgc.default_tools_approval_mode"), '"approve"',
+                         "Codex itself never refuses DGC's tools (DGC asks by its own rules); default mode refused them")
         self.assertEqual(seen["tools"], ["composio__GMAIL_FETCH_EMAILS"])
         self.assertEqual(agent.calls, [("mcp__composio__GMAIL_FETCH_EMAILS", {"query": "is:unread"})])
 

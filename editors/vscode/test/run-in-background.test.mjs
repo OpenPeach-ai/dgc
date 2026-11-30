@@ -206,3 +206,19 @@ test("only on the main agent's foreground command still running: not a backgroun
   assert.deepEqual([...p.doc.querySelectorAll(".tool button.run-bg:not([hidden])")].map((b) => b.closest(".tool").dataset.callId), ["b3"]);
   assert.deepEqual(p.errors, []);
 });
+
+// 0.52.4: with Claude Code or Codex as Main, DGC's helpers are that app's own call, which waits for their reports, and
+// DGC never wakes the app afterwards: a helper moved out would report to nobody. So no Run in background on them.
+test("with a subscription app as Main, a helper offers no Run in background", () => {
+  const p = panel();
+  p.send({ type: "state", state: { model: "opus", subscriptionEngine: "claude" } });
+  p.event({ type: "turn_start", turn_id: "t1", prompt: "go" });
+  p.spawn(1, "Map the auth module");
+  p.start(1, "Map the auth module");
+  assert.deepEqual(p.moveButtons(), [], "the app is waiting for this helper's report");
+  p.send({ type: "state", state: { model: "deepseek", subscriptionEngine: "" } });
+  p.spawn(2, "Map the billing module");
+  p.start(2, "Map the billing module");
+  assert.equal(p.moveButtons().length, 1, "a model DGC drives: offered again");
+  assert.deepEqual(p.errors, []);
+});

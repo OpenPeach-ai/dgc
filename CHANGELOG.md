@@ -13,6 +13,19 @@ Earlier releases are listed at <https://vibedgc.com/changelog>.
   switches the app's own off, so every helper runs on your chosen model in a private checkout, behind DGC's approvals,
   and shows in the Agent map. Their work lands in your project as the app's own edits do. With Same as Main the app
   keeps its own helpers, and the Sub-agents tab says so.
+- **A Claude Code reply is shown once.** With Claude Code 2.1.220 and other versions that don't name the message on
+  each streamed piece, DGC showed the reply as it streamed and then again in full when the whole message arrived, so
+  most replies read twice. DGC now takes the message's name from the start of the stream.
+- **Claude Code's own helpers stay inside their row.** With Same as Main, the words and steps of the helpers Claude Code
+  starts itself were shown as part of the reply; seven helpers made one answer sixteen times its size. Each helper's row
+  and its final report still show.
+- **Ultra with Claude Code or Codex says how helpers report.** Ultra told the app to leave helpers running in the
+  background because DGC "starts a new turn when it lands"; nothing wakes a Claude Code or Codex session, so their
+  reports could wait for your next message. It now tells the app to start independent helpers together in one batch,
+  whose call returns with every report.
+- **Codex uses DGC's tools in every mode.** In default mode Codex runs with its own approvals off, and it refused every
+  tool DGC served it ("rejected because it requires approval"): plugins, and now helpers. DGC's server is approved for
+  it, as it is for Claude Code; DGC still asks you by its own rules.
 - **DGC's tools are there from the start of a Claude Code turn.** Started from a Claude Code terminal, DGC passed on
   that terminal's MCP_CONNECTION_NONBLOCKING, so a turn could begin before DGC's tools were connected and the model said
   it had none. Claude Code now waits for them.

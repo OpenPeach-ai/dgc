@@ -18068,7 +18068,9 @@ function permissionChoices(ev) {
   // on its card in the map; once moved, its own Stop is the only one that reaches it.
   const agentMoving = new Map();                // agent id -> "moving", until the CLI answers
   function agentMovable(record) {
-    return backgroundNowLive && streaming && !!record && !record.parent_id && !record.background
+    // Not with Claude Code or Codex as Main (0.52.4): DGC's helpers there are the app's own call, which waits for their
+    // reports, and DGC never wakes the app afterwards, so a helper moved out would report to nobody until the next message.
+    return backgroundNowLive && streaming && !curSubscription && !!record && !record.parent_id && !record.background
       && (record.state === "running" || record.state === "waiting");
   }
   function moveAgentToBackground(id) {

@@ -651,6 +651,14 @@ def claude_takes(binary: str, flag: str) -> bool:
 # text and thinking are then left out: they were already said. Its tool calls still come from the whole message.
 def _claude_piece(obj: dict, state: dict | None) -> list[dict]:
     event = obj.get("event") if isinstance(obj.get("event"), dict) else {}
+    if event.get("type") == "message_start" and state is not None:
+        # Which message the pieces after this belong to. Claude Code 2.1.3 names it on every piece (api_message_id);
+        # 2.1.220 names it only here, so its pieces were filed under no message, the whole message that follows looked
+        # unsaid, and every reply printed twice (the user's report, 30 Nov: "almost the full response printed twice").
+        message = event.get("message") if isinstance(event.get("message"), dict) else {}
+        if message.get("id"):
+            state["message_id"] = str(message["id"])
+        return []
     if event.get("type") != "content_block_delta":
         return []
     delta = event.get("delta") if isinstance(event.get("delta"), dict) else {}
@@ -662,7 +670,7 @@ def _claude_piece(obj: dict, state: dict | None) -> list[dict]:
     if state is None:
         return [{**out, "delta": True}]
     seen = state.setdefault("pieces", set())
-    key = (str(obj.get("api_message_id") or ""), kind)
+    key = (str(obj.get("api_message_id") or state.get("message_id") or ""), kind)
     if key in seen:
         out["delta"] = True
     seen.add(key)
@@ -671,6 +679,11 @@ def _claude_piece(obj: dict, state: dict | None) -> list[dict]:
 
 def _events_claude(obj: dict, state: dict | None = None) -> list[dict]:
     t = obj.get("type")
+    if obj.get("parent_tool_use_id") and t in ("stream_event", "assistant", "user"):
+        # Inside one of Claude Code's own helpers (its Agent tool): their words, thinking and steps are the helper's, not
+        # this reply's. Shown as the reply's, seven helpers made one answer 16 times its size (30 Nov). The helper's
+        # launch row and its final report (the Agent call and its result) are on the main thread and still show.
+        return []
     if t == "stream_event":
         return _claude_piece(obj, state)
     if t == "rate_limit_event":

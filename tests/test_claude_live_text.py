@@ -72,6 +72,61 @@ class Pieces(unittest.TestCase):
         self.assertEqual([e["text"] for e in out if e["kind"] == "text"], ["Here is the first part."])
 
 
+# Claude Code 2.1.220's own lines (on the user's machine, 30 Nov): no api_message_id on a piece; the message is named
+# once, by message_start. Pieces of its own helpers carry parent_tool_use_id.
+def old_delta(kind, text, parent=None):
+    field = "text" if kind == "text_delta" else "thinking"
+    return json.dumps({"type": "stream_event", "parent_tool_use_id": parent, "session_id": "s", "uuid": "u",
+                       "event": {"type": "content_block_delta", "index": 0, "delta": {"type": kind, field: text}}})
+
+
+def old_start(mid, parent=None):
+    return json.dumps({"type": "stream_event", "parent_tool_use_id": parent, "session_id": "s", "uuid": "u",
+                       "event": {"type": "message_start", "message": {"id": mid, "role": "assistant"}}})
+
+
+def old_whole(mid, blocks, parent=None):
+    return json.dumps({"type": "assistant", "parent_tool_use_id": parent, "session_id": "s",
+                       "message": {"id": mid, "role": "assistant", "content": blocks}})
+
+
+class OlderClaudeCode(unittest.TestCase):
+    """0.52.4 (the user's report, 30 Nov): "almost the full response had been printed twice"."""
+
+    def run_lines(self, lines):
+        state, out = {}, []
+        for line in lines:
+            out += parse_stream_events("claude", line, state)
+        return out
+
+    def test_a_reply_from_2_1_220_is_said_once(self):
+        out = self.run_lines([
+            old_start(M1), old_delta("text_delta", "Here is"), old_delta("text_delta", " the first part."),
+            old_whole(M1, [{"type": "text", "text": "Here is the first part."}]),
+            old_start(M2), old_delta("text_delta", "And the rest."),
+            old_whole(M2, [{"type": "text", "text": "And the rest."}])])
+        self.assertEqual("".join(e["text"] for e in out if e["kind"] == "text"), "Here is the first part.And the rest.",
+                         "named by message_start, its pieces count for the whole message that follows")
+
+    def test_its_own_helpers_words_are_not_the_reply(self):
+        out = self.run_lines([
+            old_start(M1), old_delta("text_delta", "Starting a helper."),
+            old_whole(M1, [{"type": "text", "text": "Starting a helper."},
+                           {"type": "tool_use", "id": "agent1", "name": "Agent", "input": {"description": "Map routes"}}]),
+            old_start("msg_helper", parent="agent1"), old_delta("text_delta", "I will read every route file.", parent="agent1"),
+            old_whole("msg_helper", [{"type": "text", "text": "I will read every route file."},
+                                     {"type": "tool_use", "id": "h1", "name": "Read", "input": {"path": "a.py"}}], parent="agent1"),
+            json.dumps({"type": "user", "parent_tool_use_id": "agent1", "message": {"content": [
+                {"type": "tool_result", "tool_use_id": "h1", "content": "routes"}]}}),
+            json.dumps({"type": "user", "parent_tool_use_id": None, "message": {"content": [
+                {"type": "tool_result", "tool_use_id": "agent1", "content": "12 routes mapped"}]}}),
+            old_start(M2), old_delta("text_delta", "Done."), old_whole(M2, [{"type": "text", "text": "Done."}])])
+        self.assertEqual("".join(e["text"] for e in out if e["kind"] == "text"), "Starting a helper.Done.")
+        self.assertEqual([e["name"] for e in out if e["kind"] == "tool_call"], ["Agent"], "its launch row only")
+        self.assertEqual([e["output"] for e in out if e["kind"] == "tool_result"], ["12 routes mapped"],
+                         "and the helper's report, on the main thread")
+
+
 class EverySurfaceAsksForThem(unittest.TestCase):
     def test_a_pips_brain_asks_for_the_pieces_when_its_claude_code_has_them(self):
         with patch.object(pip_brain, "_claude_takes", side_effect=lambda binary, flag: True):
