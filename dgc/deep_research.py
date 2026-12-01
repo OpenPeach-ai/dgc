@@ -131,7 +131,39 @@ def uncited(text: str, sources) -> str:
             return ""
         joined = re.search(r"[A-Za-z0-9_]$", before) and re.match(r"[A-Za-z0-9_]", after)
         return " " if (m.group(1) or m.group(3) or joined) else ""
-    return CITE_MARKS.sub(gap, text)
+    return _without_emptied_columns(text, CITE_MARKS.sub(gap, text))
+
+
+TABLE_ROW = re.compile(r"^\s*\|")
+TABLE_RULE_LINE = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)*\|?\s*$")
+
+
+def _row_cells(line: str) -> list[str]:
+    inner = re.sub(r"(?<!\\)\|\s*$", "", re.sub(r"^\s*\|", "", line))
+    return re.split(r"(?<!\\)\|", inner)
+
+
+def _without_emptied_columns(before: str, after: str) -> str:
+    """A table column that held only citation marks ("Source basis") is empty once they go (a Reel take, 1 Dec): it goes
+    too, as the chat drops it on screen (media/chatdgc.js withoutEmptiedColumns). The two texts have the same lines."""
+    was, now = before.split("\n"), after.split("\n")
+    if len(was) != len(now):
+        return after
+    i = 0
+    while i < len(now):
+        if not (TABLE_ROW.match(now[i]) and i + 1 < len(now) and TABLE_RULE_LINE.match(now[i + 1])):
+            i += 1
+            continue
+        end = i + 2
+        while end < len(now) and TABLE_ROW.match(now[end]):
+            end += 1
+        filled = lambda lines: {k for line in lines for k, cell in enumerate(_row_cells(line)) if cell.strip()}  # noqa: E731
+        gone = filled(was[i + 2:end]) - filled(now[i + 2:end])
+        if gone:
+            for j in range(i, end):
+                now[j] = "| " + " | ".join(c.strip() for k, c in enumerate(_row_cells(now[j])) if k not in gone) + " |"
+        i = end
+    return "\n".join(now)
 # What a provider says when a model can't take tools (Ollama: "... does not support tools").
 NO_TOOLS = re.compile(r"(?i)(does not|doesn't) support tools|tools? (are|is) not supported|not support(ed)? (for )?tool")
 
@@ -392,6 +424,35 @@ def make_plan(client, question: str, context: str, cancel=None, *, tools: bool =
 
 # -- reading
 
+HTTP_ERROR = re.compile(r"\b([45]\d\d)\b(?: Client| Server)? Error")
+
+
+def _why_unread(exc) -> str:
+    """Why a page couldn't be read, in a few words for the activity list. The fetch's own message named the page by the
+    address DGC connected to ("403 ... for url: https://52.178.195.79/...": a Reel take, 1 Dec), so it is never shown."""
+    status = getattr(getattr(exc, "response", None), "status_code", None)
+    if not isinstance(status, int):
+        found = HTTP_ERROR.search(str(exc))
+        status = int(found.group(1)) if found else None
+    if isinstance(status, int):
+        said = ("the site refused it" if status in (401, 403) else "it isn't there any more" if status in (404, 410)
+                else "too many requests" if status == 429 else "the site failed" if status >= 500 else "the site said no")
+        return f"{said} ({status})"
+    text = " ".join(str(exc).split())
+    low, kind = text.lower(), type(exc).__name__.lower()
+    if "timed out" in low or "timeout" in kind:
+        return "it took too long"
+    if "certificate" in low or "ssl" in kind:
+        return "its certificate didn't check out"
+    if "connection" in kind or any(w in low for w in ("refused", "max retries", "name or service", "unreachable",
+                                                       "connection reset", "connection aborted")):
+        return "it couldn't be reached"
+    text = re.sub(r"\s*for url:\s*\S+", "", text)
+    text = re.sub(r"\b(?:https?://|\d{1,3}(?:\.\d{1,3}){3}\b)\S*", "", text)
+    text = re.sub(r"(?:\s+(?:at|for|from|to|via|on))+\s*$", "", " ".join(text.split())).strip(" :,")
+    return (text or type(exc).__name__)[:160]
+
+
 def _host(url: str) -> str:
     try:
         return (urlsplit(url).hostname or "").lower().removeprefix("www.")
@@ -471,6 +532,9 @@ class Research:
             out["notes"] = [{"n": n["n"], "title": n["title"], "url": n["url"]} for n in self.state.get("notes") or []]
             out["activity"] = [dict(a) for a in (self.state.get("activity") or [])[-SEND_ACTIVITY:]]
             out["reads"] = len(self.state.get("read") or [])
+            # Pages read, from the start: a screen given only `reads` (pages being fetched) before the first page was
+            # read showed 4, then 1, 2, 4 (a Reel take, 1 Dec).
+            out["opened"] = int(self.state.get("opened") or 0)
             out["searches"] = len(self.state.get("searched") or [])
             out["budget"] = dict(self.state.get("budget") or {})
             out["seconds"] = int(self._seconds())
@@ -746,7 +810,7 @@ class Research:
         try:
             final, text = self.fetch(page["url"])
         except Exception as exc:                  # noqa: BLE001 -- a page that can't be read is said, not fatal
-            self.log("skip", f"Couldn't read {_host(page['url'])}: {' '.join(str(exc).split())[:160]}", url=page["url"])
+            self.log("skip", f"Couldn't read {_host(page['url'])}: {_why_unread(exc)}", url=page["url"])
             return
         final = str(final or page["url"])
         text = (text or "").strip()

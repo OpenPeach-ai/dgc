@@ -1357,6 +1357,59 @@ test("sources only at the end: no chips in a reply, its citation marks out clean
   } finally { await s.page.close(); }
 });
 
+test("a reply finishing leaves the reader where they were reading, not at its end", async (t) => {
+  // A Reel take (1 Dec): when a deep research run finished, the chat jumped to the end of the report as it redrew.
+  if (skipOrFail(t)) return;
+  const s = await openScreen();
+  try {
+    const plan = { title: "Prices", steps: ["Find prices"], sites: [] };
+    const report = "# Prices\n\n" + Array.from({ length: 60 }, (_, i) => `Paragraph ${i + 1} says what the prices did that year [1].`).join("\n\n");
+    await s.send({ type: "opened", conversation: conversation(), earlier: 0, busy: true, replyId: M(2), messages: [
+      { id: M(1), role: "user", text: "Solar prices", research: true },
+      { id: M(2), role: "assistant", text: report, sources: [{ n: 1, title: "A", url: "https://a.example" }],
+        research: { status: "checking", plan, round: 3, opened: 9, notes: [], budget: { rounds: 3, pages: 15, minutes: 5 },
+                    activity: Array.from({ length: 40 }, (_, i) => ({ kind: "read", text: `Reading page ${i + 1}` })) } }] });
+    await s.send({ type: "turn", state: "started", replyId: M(2) });
+    await s.frame();
+    const where = await s.page.evaluate(async () => {
+      const box = document.getElementById("cd-scroll");
+      document.querySelector(".cd-research").scrollIntoView({ block: "start" });   // reading at the research card, as the take did
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return box.scrollTop;
+    });
+    await s.send({ type: "research", messageId: M(2), research: { status: "done", check: { checked: 60, supported: 60 } } });
+    await s.send({ type: "turn", state: "done", replyId: M(2) });
+    await s.frame(); await s.frame();
+    const after = await s.page.evaluate(() => { const box = document.getElementById("cd-scroll"); return { top: box.scrollTop, end: box.scrollHeight - box.clientHeight }; });
+    assert.ok(Math.abs(after.top - where) < 120, `stays near ${where}, not at its end (${after.top} of ${after.end})`);
+    assert.deepEqual(s.errors, []);
+  } finally { await s.page.close(); }
+});
+
+test("a deep research table's column that held only citation marks goes with them, on the chat and in its Copy", async (t) => {
+  // A Reel take (1 Dec): a "Source basis" column of [n] marks was left empty once the marks went.
+  if (skipOrFail(t)) return;
+  const s = await openScreen();
+  try {
+    const plan = { title: "Prices", steps: ["Find prices"], sites: [] };
+    const report = "# Prices\n\n| Year | Price | Source basis |\n|---|---|---|\n| 2010 | $2.21/W | [4] |\n| 2024 | $0.13/W | [3][4] |\n\n"
+      + "| Year | Note |\n|---|---|\n| 2010 | high [3] |";
+    await s.send({ type: "opened", conversation: conversation(), earlier: 0, busy: false, messages: [
+      { id: M(1), role: "user", text: "Solar prices", research: true },
+      { id: M(2), role: "assistant", text: report, finish: "stop", sources: [{ n: 3, title: "A", url: "https://a.example" }, { n: 4, title: "B", url: "https://b.example" }],
+        research: { status: "done", plan, round: 1, read: ["a"], notes: [], activity: [], check: { checked: 3, supported: 3 } } }] });
+    await s.frame();
+    const tables = s.page.locator(".cd-assistant .cd-body table");
+    assert.deepEqual(await tables.nth(0).locator("th").allTextContents(), ["Year", "Price"], "the marks' column is gone");
+    assert.deepEqual(await tables.nth(0).locator("tbody tr").first().locator("td").allTextContents(), ["2010", "$2.21/W"]);
+    assert.deepEqual(await tables.nth(1).locator("th").allTextContents(), ["Year", "Note"], "a column with words stays");
+    await s.page.locator('.cd-assistant .cd-actions [aria-label="Copy"]').click();
+    assert.equal((await s.posted("copy")).at(-1).text, "# Prices\n\n| Year | Price |\n| --- | --- |\n| 2010 | $2.21/W |\n| 2024 | $0.13/W |\n\n"
+      + "| Year | Note |\n|---|---|\n| 2010 | high |");
+    assert.deepEqual(s.errors, []);
+  } finally { await s.page.close(); }
+});
+
 test("a deep research report reads without its citation marks, on the chat, in its reader and in its Copy; its sources are at its end", async (t) => {
   if (skipOrFail(t)) return;
   const s = await openScreen();
@@ -3121,6 +3174,11 @@ test("deep research: how deep it goes, its budget as it reads, the steps it has 
     const [started] = await s.posted("researchStart");
     assert.equal(started.plan.depth, "thorough", "a depth you change goes with the plan");
     await s.send({ type: "turn", state: "started", replyId: M(2) });
+    // Before the first page is read, 4 being fetched are not 4 read (a Reel take, 1 Dec: 4, 1, 2, 4 in round 1).
+    await s.send({ type: "research", messageId: M(2), research: { ...planned, status: "running", depth: "thorough",
+      budget: { rounds: 10, pages: 80, minutes: 30, least: 40 }, round: 1, reads: 4, found: 12, notes: [], activity: [] } });
+    await s.frame();
+    assert.equal(await card.locator(".cd-research-stats").textContent(), "round 1 of 10 · 0 of 80 pages read · 12 sources found");
     await s.send({ type: "research", messageId: M(2), research: { ...planned, status: "running", depth: "thorough",
       budget: { rounds: 10, pages: 80, minutes: 30, least: 40 }, round: 3, reads: 25, opened: 23, found: 96, covered: [1, 3],
       notes: [{ n: 1, title: "SBI", url: "https://sbi.co.in" }],
@@ -3189,7 +3247,9 @@ test("deep research: the line on how it was researched opens on each claim the c
                     check: { claims: 74, checked: 74, supported: 70, first: 68, page: 2,
                              corrected: [{ claim: "ICICI's rate starts at 8.50%.", now: "ICICI's rate starts at 8.75%.", why: "The source gives 8.75%, not 8.50%" }],
                              removed: [{ claim: "SBI is the largest lender in Pune.", cites: [1], why: "No source backed it." }],
-                             judgement: [{ claim: "Ask for the spread in writing.", why: "The report's own advice." }] } } }] });
+                             judgement: [{ claim: "Ask for the spread in writing.", why: "The report's own advice." },
+                                         // Markdown as written in the report (a Reel take, 1 Dec): words only in the list.
+                                         { claim: "US shipment values (2010–2022, nominal):** $1.96/Wp to $0.39/Wp, a *fall* of `80%`.", why: "Derived." }] } } }] });
     const line = s.page.locator("details.cd-research-how");
     assert.equal(await line.locator("summary").textContent(), how, "one line, as before");
     assert.equal(await line.locator(".cd-research-corrected li").isVisible(), false, "the detail is a click away");
@@ -3197,7 +3257,8 @@ test("deep research: the line on how it was researched opens on each claim the c
     assert.deepEqual(await line.locator(".cd-research-corrected li").allTextContents(),
                      ["ICICI's rate starts at 8.50%. → ICICI's rate starts at 8.75%. (The source gives 8.75%, not 8.50%)"]);
     assert.deepEqual(await line.locator(".cd-research-removed li").allTextContents(), ["SBI is the largest lender in Pune."]);
-    assert.deepEqual(await line.locator(".cd-research-judgement li").allTextContents(), ["Ask for the spread in writing."]);
+    assert.deepEqual(await line.locator(".cd-research-judgement li").allTextContents(),
+                     ["Ask for the spread in writing.", "US shipment values (2010–2022, nominal): $1.96/Wp to $0.39/Wp, a fall of 80%."]);
     if (process.env.DGC_SHOTS) await s.page.screenshot({ path: join(process.env.DGC_SHOTS, "chatdgc-research-how-corrected.png") });
     assert.deepEqual(s.errors, []);
   } finally { await s.page.close(); }

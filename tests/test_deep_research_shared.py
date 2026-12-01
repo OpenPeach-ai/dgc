@@ -101,5 +101,43 @@ class Window(unittest.TestCase):
         self.assertTrue(deep_research.hosted(self.client(model="x-cloud")))
 
 
+
+class WhatTheScreenIsTold(unittest.TestCase):
+    """A Reel take (1 Dec, ChatDGC deep research): a page that couldn't be read was named by the address DGC connected to
+    ("403 ... for url: https://52.178.195.79/..."), and before the first page was read the screen only had the pages
+    being fetched to count."""
+
+    def test_why_a_page_was_skipped_is_said_in_words_never_by_address(self):
+        class Refused(Exception):
+            response = type("R", (), {"status_code": 403})()
+        cases = ((Refused("403 Client Error: Forbidden for url: https://52.178.195.79/en/pub"), "the site refused it (403)"),
+                 (Exception("404 Client Error: Not Found for url: https://1.2.3.4/x"), "it isn't there any more (404)"),
+                 (Exception("503 Server Error: Unavailable for url: https://1.2.3.4/x"), "the site failed (503)"),
+                 (TimeoutError("read timed out"), "it took too long"),
+                 (Exception("Connection refused to 10.0.0.5:443 via https://10.0.0.5/abc"), "it couldn't be reached"),
+                 (Exception("Page too large: 12 MB at https://1.2.3.4/x"), "Page too large: 12 MB"))
+        for exc, said in cases:
+            with self.subTest(said=said):
+                words = deep_research._why_unread(exc)
+                self.assertEqual(words, said)
+                self.assertNotRegex(words, r"\d+\.\d+\.\d+\.\d+|https?://")
+
+    def test_a_column_only_the_citation_marks_filled_goes_with_them(self):
+        report = ("| Year | Price | Source basis |\n|---|---|---|\n| 2010 | $2.21/W | [4] |\n| 2024 | $0.13/W | [3][5] |\n\n"
+                  "| Year | Price |\n|---|---|\n| 2010 | $2.21/W [4] |")
+        out = deep_research.uncited(report, [{"n": n} for n in (3, 4, 5)])
+        first, second = out.split("\n\n")
+        self.assertEqual(first, "| Year | Price |\n| --- | --- |\n| 2010 | $2.21/W |\n| 2024 | $0.13/W |")
+        self.assertEqual(second, "| Year | Price |\n|---|---|\n| 2010 | $2.21/W |", "a table with nothing emptied is as written")
+        self.assertEqual(deep_research.uncited("| a | b |\n|---|---|\n| 1 |  |", [{"n": 1}]), "| a | b |\n|---|---|\n| 1 |  |",
+                         "a column empty as written stays")
+
+    def test_the_screen_counts_pages_read_from_the_start(self):
+        run = object.__new__(deep_research.Research)
+        run.lock, run.state, run.started = threading.Lock(), {"read": ["a", "b", "c", "d"], "plan": {}}, None
+        run._seconds = lambda: 0
+        shown = run.snapshot()
+        self.assertEqual((shown["reads"], shown["opened"]), (4, 0), "4 being fetched, none read yet")
+
 if __name__ == "__main__":
     unittest.main()

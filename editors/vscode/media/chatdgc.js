@@ -194,10 +194,24 @@
     if (!before.trim() || !after.trim() || /^[.,;:!?)\]}”’"'…%]/.test(after)) return "";
     return spaced || (/\w$/.test(before) && /^\w/.test(after)) ? " " : "";
   }
+  /** A table's columns with words in a body cell. */
+  function filledColumns(table) {
+    const out = new Set();
+    for (const row of [...table.rows].slice(1)) [...row.cells].forEach((cell, i) => { if (cell.textContent.trim()) out.add(i); });
+    return out;
+  }
+  /** A column that held only citation marks ("Source basis") is empty once they go (a Reel take, 1 Dec): it goes too. */
+  function dropEmptiedColumns(tables) {
+    for (const { table, had } of tables) {
+      const now = filledColumns(table), gone = [...had].filter((i) => !now.has(i)).sort((a, b) => b - a);
+      for (const i of gone) for (const row of table.rows) row.cells[i]?.remove();
+    }
+  }
   /** The marks out of a rendered reply: text outside code, links and maths, judged within its paragraph. */
   function uncite(node, sources) {
     const known = knownSources(sources);
     if (!known.size) return;
+    const tables = [...node.querySelectorAll("table")].map((table) => ({ table, had: filledColumns(table) }));
     const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, { acceptNode: (t) =>
       t.parentElement?.closest("pre, code, .md-link, .md-math") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
     const texts = [];
@@ -213,17 +227,38 @@
         t.replaceData(m.index, m[0].length, citeGap(before, range.toString(), !!(m[1] || m[3])));
       }
     }
+    dropEmptiedColumns(tables);
   }
   /** The same, for a reply's Markdown as written (a report's Copy): outside code fences and code spans, by the line. */
   function uncitedText(text, sources) {
     const words = String(text || ""), known = knownSources(sources);
     if (!known.size) return words;
     const code = [...words.matchAll(/```[\s\S]*?(?:```|$)|`[^`\n]*`/g)].map((m) => [m.index, m.index + m[0].length]);
-    return words.replace(CITE_MARKS, (all, pre, marks, post, at) => {
+    return withoutEmptiedColumns(words, words.replace(CITE_MARKS, (all, pre, marks, post, at) => {
       if (!namesSource(marks, known) || code.some(([from, to]) => at < to && at + all.length > from)) return all;
       const before = words.slice(words.lastIndexOf("\n", at - 1) + 1, at), after = words.slice(at + all.length).split("\n")[0];
       return citeGap(before, after, !!(pre || post));
-    });
+    }));
+  }
+  /** A Markdown table row's cells (the outer pipes off; an escaped \| stays in its cell). */
+  const rowCells = (line) => line.trim().replace(/^\|/, "").replace(/(?<!\\)\|$/, "").split(/(?<!\\)\|/);
+  /** uncitedText's tables as dropEmptiedColumns leaves them on screen: a column the marks alone filled goes. The two
+   *  texts have the same lines (a mark never spans one). */
+  function withoutEmptiedColumns(before, after) {
+    const was = before.split("\n"), now = after.split("\n");
+    if (was.length !== now.length) return after;
+    const isRow = (line) => /^\s*\|/.test(line), isRule = (line) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(line);
+    for (let i = 0; i < now.length; i++) {
+      if (!isRow(now[i]) || !isRule(now[i + 1] || "")) continue;
+      let end = i + 2;
+      while (end < now.length && isRow(now[end])) end++;
+      const filled = (lines) => { const out = new Set(); for (const line of lines) rowCells(line).forEach((c, k) => { if (c.trim()) out.add(k); }); return out; };
+      const had = filled(was.slice(i + 2, end)), has = filled(now.slice(i + 2, end));
+      const gone = new Set([...had].filter((k) => !has.has(k)));
+      if (gone.size) for (let j = i; j < end; j++) now[j] = "| " + rowCells(now[j]).filter((_, k) => !gone.has(k)).map((c) => c.trim()).join(" | ") + " |";
+      i = end - 1;
+    }
+    return now.join("\n");
   }
   /** One source as a card row: its favicon and site, its title (opens the page), and what the page says. */
   function sourceRow(source, tag = "li") {
@@ -1236,7 +1271,10 @@
   /** How far it is: the round and pages read out of its budget (when it has one), sources noted and found, the time. */
   function researchStats(r, { round = true } = {}) {
     const b = r.budget || {};
-    const reads = Number(r.opened ?? r.reads ?? (r.read || []).length) || 0, notes = (r.notes || []).length;
+    // Pages read, never pages being fetched: before the first page was read the count fell back to the pages it had
+    // started, and went 4, 1, 2, 4 in round 1 (a Reel take, 1 Dec). Only research from before budgets counts what it
+    // started reading, as it always did.
+    const reads = Number(r.opened ?? (b.pages ? 0 : r.reads ?? (r.read || []).length)) || 0, notes = (r.notes || []).length;
     const parts = [];
     if (r.round && round) parts.push(b.rounds ? `round ${r.round} of ${b.rounds}` : `round ${r.round}`);
     parts.push(b.pages && RESEARCHING.includes(r.status) ? `${reads} of ${b.pages} pages read` : `${reads} page${reads === 1 ? "" : "s"} read`);
@@ -1463,6 +1501,13 @@
     }
     return node;
   }
+  // A claim the check quotes is a sentence of the report as written, Markdown and all; in these plain lists its marks
+  // showed as they are (a Reel take, 1 Dec: "US shipment values (2010–2022, nominal):** $1.96/Wp"). Words only here.
+  function claimWords(text) {
+    return String(text || "").replace(/\*\*|__|~~|`/g, "")
+      .replace(/(^|[\s("“])[*_](?=\S)([^*_\n]*?\S)[*_](?=$|[\s)"”.,;:!?])/g, "$1$2")
+      .replace(/\s{2,}/g, " ").trim();
+  }
   function howLine(r, id) {
     const check = r.check || {}, fixed = check.corrected || [], gone = check.removed || [], judged = check.judgement || [];
     if (!fixed.length && !gone.length && !judged.length) return el("p", "cd-research-how", r.how);
@@ -1470,19 +1515,19 @@
     if (fixed.length) {
       box.append(el("p", "cd-research-note", "Corrected to what the sources say:"));
       const list = el("ul", "cd-research-corrected");
-      for (const item of fixed) list.append(el("li", "", `${item.claim} → ${item.now}${item.why ? ` (${item.why})` : ""}`));
+      for (const item of fixed) list.append(el("li", "", `${claimWords(item.claim)} → ${claimWords(item.now)}${item.why ? ` (${claimWords(item.why)})` : ""}`));
       box.append(list);
     }
     if (gone.length) {
       box.append(el("p", "cd-research-note", "Removed: no source backed them."));
       const list = el("ul", "cd-research-removed");
-      for (const item of gone) list.append(el("li", "", item.why && item.why !== "No source backed it." ? `${item.claim} (${item.why})` : item.claim));
+      for (const item of gone) list.append(el("li", "", item.why && item.why !== "No source backed it." ? `${claimWords(item.claim)} (${claimWords(item.why)})` : claimWords(item.claim)));
       box.append(list);
     }
     if (judged.length) {
       box.append(el("p", "cd-research-note", "Kept as the report's own reasoning, without a citation:"));
       const list = el("ul", "cd-research-judgement");
-      for (const item of judged) list.append(el("li", "", item.claim));
+      for (const item of judged) list.append(el("li", "", claimWords(item.claim)));
       box.append(list);
     }
     return box;
