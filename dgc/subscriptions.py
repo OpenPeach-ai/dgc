@@ -21,11 +21,14 @@ import queue
 import shutil
 import subprocess
 import re
+import sys
 import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
+
+KIMI_RELAY = Path(__file__).with_name("kimi_acp_relay.py")   # Kimi turns over ACP (0.52.5)
 
 
 MODES = ("default", "acceptEdits", "plan", "auto")
@@ -99,6 +102,16 @@ class SubEngine:
                              ("model", model), ("effort", effort)):
             if "\x00" in str(value):
                 raise EngineError(f"{label} contains an invalid NUL character")
+        if self.key == "kimi":
+            # Every Kimi turn runs through its Agent Client Protocol mode (0.52.5, the maintainer's call: kimi_acp_relay):
+            # DGC's server for the turn and, while DGC runs the helpers, Kimi's own helper refused. The relay writes
+            # Kimi's stream-json lines, so the turn reads as before; a Kimi with no `acp` runs `kimi -p` in it as before.
+            argv = [sys.executable, "-I", str(KIMI_RELAY), "--binary", binary]
+            if cont and session_id:
+                argv += ["--session", session_id]
+            if model:
+                argv += ["--model", model]
+            return argv + [str(part) for part in extra or ()] + ["--prompt", prompt]
         argv = [binary, *self.subcmd]
         if cont:
             if self.key == "codex":
@@ -912,6 +925,8 @@ def _events_kimi(obj: dict) -> list[dict]:
         meta_type = str(obj.get("type") or "")
         if meta_type == "session.resume_hint":
             return _session_event(obj.get("session_id"))
+        if meta_type == "dgc.note" and obj.get("text"):         # a line of DGC's own ACP relay (kimi_acp_relay.py)
+            return [{"kind": "status", "text": str(obj["text"])[:500]}]
         if meta_type == "turn.step.retrying":
             # Surface WHY it is retrying — the provider error and attempt count — instead of an
             # opaque ping, so a failing delegation says what is wrong while it is happening.

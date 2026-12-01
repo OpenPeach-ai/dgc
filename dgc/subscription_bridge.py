@@ -22,7 +22,8 @@ Main" nothing changes: the CLI keeps its own helpers, on its own plan.
 
 0.52.5: Qwen Code too (its own helper tool `agent` left unregistered; DGC's server named through a system settings file
 of DGC's for the turn), skills marked to fork denied by name for Claude Code, and a task call through the bridge read as
-a native turn reads it (a brief as fields made the helper's prompt). Kimi Code and Copilot still keep their own helpers.
+a native turn reads it (a brief as fields made the helper's prompt). Kimi Code too, over its ACP mode
+(kimi_acp_relay: DGC's server in the session, its own Agent refused at its approval ask). Copilot keeps its own.
 """
 from __future__ import annotations
 
@@ -37,12 +38,13 @@ from pathlib import Path
 SERVER = "dgc"
 PREFIX = "mcp__"
 MAX_TOOLS = 400
-ENGINES = ("claude", "codex", "qwen")
+ENGINES = ("claude", "codex", "qwen", "kimi")
 HELPER = "task"                                  # DGC's own helper tool, served under its own name
 CLAUDE_OWN_HELPERS = ("Agent", "Task", "Workflow")  # Claude Code's helpers: Agent (Task before 2.1) and Workflow
 # (2.1.3: with Agent off, a live turn fanned out through Workflow instead, on Claude: 30 Nov)
 CODEX_OWN_HELPERS = "features.multi_agent=false"  # Codex's spawn_agent & co. (stable, on by default)
 QWEN_OWN_HELPERS = ("agent",)                    # Qwen Code's helper tool (core tool-names AGENT), 0.52.5
+KIMI_OWN_HELPERS = "Agent"                       # Kimi Code's helper tool, refused at its approval ask (kimi_acp_relay)
 # Qwen Code reads its system settings from here unless QWEN_CODE_SYSTEM_SETTINGS_PATH names another file (its docs).
 QWEN_SYSTEM_SETTINGS = {"darwin": "/Library/Application Support/QwenCode/settings.json",
                         "win32": r"C:\ProgramData\qwen-code\settings.json"}
@@ -314,6 +316,19 @@ class Bridge:
             config = self.folder / "settings.json"
             _private_write(config, json.dumps(settings))
             self.env["QWEN_CODE_SYSTEM_SETTINGS_PATH"] = str(config)
+        elif self.engine_key == "kimi":
+            # Kimi Code over ACP (kimi_acp_relay, 0.52.5): DGC's server goes in the session the relay opens (session/new
+            # mcpServers, from a private file), its calls on it are named as DGC's (--served), and with DGC's helpers its
+            # own Agent is refused when it asks to run; a helper batch may take as long as the turn (its MCP timeout).
+            self.folder = Path(tempfile.mkdtemp(prefix="dgc-plugins-"))
+            config = self.folder / "mcp.json"
+            _private_write(config, json.dumps([{"name": SERVER, "command": relay[0], "args": relay[1:],
+                                                "env": [{"name": k, "value": v} for k, v in sorted(self.env.items())]}]))
+            served = sorted(self.native | {str(s["function"]["name"]) for s in plugins})
+            self.argv = ["--mcp-file", str(config), "--served", ",".join(served)]
+            if self.helpers:
+                self.argv += ["--deny", KIMI_OWN_HELPERS]
+                self.env["KIMI_MCP_TOOL_TIMEOUT_MS"] = str(budget * 1000)
         else:
             toml = json.dumps                     # a JSON string or array is TOML too (pip_brain.codex_argv)
             # Its calls on DGC's server need no approval from Codex, as Claude Code's --allowedTools says for it: DGC's

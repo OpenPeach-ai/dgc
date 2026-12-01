@@ -5405,8 +5405,9 @@ reasoning dimmed, and its answer as it arrives.
 - **Claude Code** — your Anthropic Pro / Max plan (`claude`).
 - **Codex** — your ChatGPT Plus / Pro plan (`codex`).
 - **Qwen Code** — your Qwen OAuth plan (`qwen`).
-- **Kimi for Coding** — your Moonshot plan (`kimi`); its prompt mode is auto-only, so DGC must be
-  in `auto` and the vendor controls its automatically approved internal tool actions.
+- **Kimi for Coding** — your Moonshot plan (`kimi`), run through Kimi Code's ACP mode (`kimi acp`): DGC
+  must be in `auto`, and DGC approves the tool actions Kimi asks about, refusing Kimi's own helpers
+  while your Sub-agents choice runs DGC's (a Kimi Code with no ACP mode runs in its prompt mode).
 - **GitHub Copilot CLI** — your Copilot plan (`copilot`).
 
 ## How it works (orchestration, not a token proxy)

@@ -9,8 +9,14 @@ Earlier releases are listed at <https://vibedgc.com/changelog>.
 - **Helpers run on the model you chose for them with Qwen Code as Main, too.** Qwen Code started helpers of its own on
   its own model and your plan; for each such turn DGC now gives it DGC's helper tool and leaves its own unregistered,
   through a settings file of DGC's that Qwen Code reads over yours for that turn only. Your Qwen settings and MCP
-  servers are kept, and nothing of yours is written. Kimi Code and Copilot still keep their own helpers.
-- **A helper brief given as fields works through Claude Code, Codex and Qwen Code.** A brief written as goal, done when
+  servers are kept, and nothing of yours is written.
+- **Kimi Code turns run through its ACP mode, and its helpers follow your choice.** `kimi -p` could take neither DGC's
+  tools for a turn nor a "no" to its own helpers. Every Kimi turn now runs through `kimi acp`: the session gets DGC's
+  tools (your plugins, and DGC's helpers when you chose a Sub-agents model), and each tool action Kimi asks about is
+  approved as its prompt mode did, except its own helper tool while your chosen model runs DGC's. A question Kimi
+  would put to you is closed, as in prompt mode; a saved Kimi session is picked up again; and a Kimi Code with no ACP
+  mode runs as before. Copilot still keeps its own helpers.
+- **A helper brief given as fields works through Claude Code, Codex, Qwen Code and Kimi Code.** A brief written as goal, done when
   and what to return was refused once ("needs prompt") on the way through the app, so each helper batch cost a retry; a
   helper's own model or connection asked for in words was ignored there too. Both are read as in a native turn.
 - **Claude Code's skills that start their own helper are off while DGC runs the helpers.** A skill marked to fork still

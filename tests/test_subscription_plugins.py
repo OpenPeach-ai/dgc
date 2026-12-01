@@ -90,7 +90,7 @@ class TheBridge(World):
     def test_nothing_is_added_without_a_plugin_or_for_another_cli(self):
         with bridge_mod.Bridge(FakeAgent([OWN]), "claude") as bridge:
             self.assertEqual((bridge.argv, bridge.env), ([], {}))
-        with bridge_mod.Bridge(FakeAgent([GMAIL]), "kimi") as bridge:     # no bridge for Kimi Code yet (Qwen: 0.52.5)
+        with bridge_mod.Bridge(FakeAgent([GMAIL]), "copilot") as bridge:  # no bridge for Copilot (Qwen, Kimi: 0.52.5)
             self.assertEqual((bridge.argv, bridge.env), ([], {}))
 
     def test_the_socket_is_gone_after_the_turn(self):
@@ -312,7 +312,7 @@ class Helpers(World):
         agent = HelperAgent([_task_schema()], exposed=False)        # plan mode, or past the depth cap
         with bridge_mod.Bridge(agent, "claude") as bridge:
             self.assertEqual((bridge.argv, bridge.env), ([], {}))
-        self.assertEqual(bridge_mod.helper_schemas(HelperAgent([_task_schema()]), "kimi"), [])
+        self.assertEqual(bridge_mod.helper_schemas(HelperAgent([_task_schema()]), "copilot"), [])
 
     def test_the_turn_offers_exactly_what_it_serves_and_puts_the_old_set_back(self):
         agent = HelperAgent([_task_schema(), GMAIL])
