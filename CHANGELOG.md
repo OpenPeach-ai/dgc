@@ -25,6 +25,11 @@ Earlier releases are listed at <https://vibedgc.com/changelog>.
 - **A page's question never stays open after a Pip's run ends.** When the browser was slow to answer the Cancel, DGC
   forgot the question while the page stayed blocked, and the next step on that page waited 30 seconds for nothing. The
   Cancel is sent again with a longer wait, and a question still open stays known, so a step there refuses at once.
+- **Deep research says why a page wasn't read, in words.** A page it couldn't read was listed with the fetch's own
+  message, which named the page by the address DGC had connected to ("for url: https://52.178.195.79/..."). It now
+  says "the site refused it (403)", "it took too long" or "it couldn't be reached". The screen is told pages read from
+  the start, so the count no longer runs 4, 1, 2, 4 in the first round, and a report's export drops a table column that
+  only its citation marks filled.
 - **A Pip's changes leave out what your project ignores.** A virtual environment a Pip made, and its links, were listed
   as changes (then held back at Apply) although your .gitignore leaves them out. Tools a Pip fetches for itself now go
   in its own Tools folder, never inside a project's copy.

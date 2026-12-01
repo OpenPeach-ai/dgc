@@ -5,6 +5,9 @@
 - **An archived Pip's page lines up.** Its purpose, Restore and Delete sat on the card's edge while one line was
   indented, behind a plain disclosure triangle. The page is now one group of rows, like a live Pip's page, each action
   with its button at the end, on one left edge at every width.
+- **A deep research report reads cleanly.** The citation check's lists under a report showed its Markdown as written
+  ("nominal):** $1.96/Wp"); they show words. A table column that held only citation marks ("Source basis") goes with
+  them on screen and in Copy instead of staying empty, and "pages read" counts pages read, not pages being fetched.
 - **The model picker answers at once** when you switch to a model for the first time (see the CLI changelog). This
   extension needs CLI 0.52.5 or newer.
 
