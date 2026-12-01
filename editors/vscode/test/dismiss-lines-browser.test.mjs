@@ -53,6 +53,13 @@ const lineNow = (page, sel) => page.evaluate((q) => {
     x: x ? { ...box(x), title: x.title, name: x.getAttribute("aria-label"), tag: x.tagName, type: x.type, radius: s.borderTopLeftRadius, glyph: x.querySelector("svg")?.dataset.icon || "", color: s.color } : null,
     wide: innerWidth, sideways: document.documentElement.scrollWidth > innerWidth + 1 };
 }, sel);
+/** Every line that is still arriving has arrived (a new line slides 4px up over 0.18s: measured mid-slide, the × and the
+ *  chevron were 4px apart once, in a full run on 1 Dec), then two frames. */
+const settle = (page) => page.evaluate(async () => {
+  const moving = () => document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getTiming?.().iterations !== Infinity);
+  for (let i = 0; i < 100 && moving().length; i++) await new Promise((r) => setTimeout(r, 20));
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+});
 /** Clicks the × of the line `sel` names, as a person does, and says where the focus went. */
 async function closeLine(page, sel) {
   const at = await page.evaluateHandle((q) => {
@@ -95,6 +102,7 @@ for (const [theme, width] of LOOKS) {
       await event({ type: "error", message: "DGC couldn’t read the project’s rules: the file is not valid." });
       await event({ type: "error", message: "model 'nope-9' not found", cause: { kind: "model_not_found", summary: "model 'nope-9' not found", model: "nope-9", http_status: 404, attempts: 1 } });
       await x.page.waitForSelector("#log .model-error");
+      await settle(x.page);
       await shot(x.page, `work-${theme}-${width}`);
       const plain = await lineNow(x.page, "#log .sys.err:not(.model-error)"), model = await lineNow(x.page, "#log .model-error");
       theOne(plain, "a plain error line"); theOne(model, "a model's error");
@@ -104,6 +112,8 @@ for (const [theme, width] of LOOKS) {
       assert.ok((await lineNow(x.page, "#log .sys.err:not(.model-error)")).shown, "the other one stays");
       // The same thing fails again: a new line, shown.
       await event({ type: "error", message: "model 'nope-9' not found", cause: { kind: "model_not_found", summary: "model 'nope-9' not found", model: "nope-9", http_status: 404, attempts: 1 } });
+      await x.page.waitForFunction(() => [...document.querySelectorAll("#log .model-error")].some((n) => n.checkVisibility()));
+      await settle(x.page);
       theOne(await lineNow(x.page, "#log .model-error"), "the next one");
       await shot(x.page, `work-${theme}-${width}-after`);
       assert.deepEqual(x.errors, []);
