@@ -8,9 +8,10 @@ turn's rows, its timeout and its Stop work as they did.
 Why (0.52.5, the maintainer's call, 1 Dec: "Let's do this properly"): `kimi -p` loads only the user's own MCP files and
 approves every tool itself, so DGC could neither add its own server for a turn nor keep Kimi's own helpers (its Agent
 tool) off while the user's chosen model runs DGC's helpers. Over ACP the session takes DGC's server (session/new
-mcpServers), and every tool that needs approval asks this client. Each one is approved, as Kimi's prompt mode did,
-except a tool DGC switched off for the turn (--deny), which is refused. A question Kimi would put to the user is closed
-(nobody answers here, as in prompt mode). A Kimi with no `acp` command runs the way it did before.
+mcpServers), and every tool that needs approval asks this client: each is approved, as Kimi's prompt mode did. Kimi's
+Agent never asks (measured 2 Dec), so a tool DGC switches off for the turn (--deny) is refused by a permission rule in
+a Kimi home made for the turn (TurnHome: the user's own linked in, their config copied). A question Kimi would put to
+the user is closed (nobody answers here, as in prompt mode). A Kimi with no `acp` command runs the way it did before.
 
 Standard library only: run isolated (-I), it imports nothing of DGC's.
 """
@@ -20,11 +21,14 @@ import json
 import os
 import queue
 import re
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
+from pathlib import Path
 
 PROTOCOL = 1
 START_S = 20            # `kimi acp` answers initialize in about a second; one that doesn't is an older Kimi
@@ -71,12 +75,70 @@ class RpcError(Exception):
         self.code = code
 
 
+DENY_REASON = "DGC runs the helpers this turn, on the model the user chose for them"
+
+
+class TurnHome:
+    """A Kimi home for this turn: every entry of the user's own (~/.kimi-code: sign-in, sessions, MCP files) linked in,
+    and its config.toml a copy of theirs, with a deny rule for each tool DGC switched off.
+
+    Measured on Kimi Code 0.29.1 (2 Dec): its Agent tool never asks for approval, in Default mode either, so it can't be
+    refused at the ask; a [permission] deny rule refuses it ("Agent ... blocked by a permission rule"), and the model goes
+    on without it. Kimi reads that rule only from a config file, and the user's is never written: a copy is. Nothing a
+    turn changes in Kimi's settings reaches theirs either. A file Kimi replaces here rather than writing through its link
+    (its session index) is copied back when it only grew."""
+
+    def __init__(self, deny: set):
+        self.real = Path(os.environ.get("KIMI_CODE_HOME") or Path.home() / ".kimi-code")
+        self.path = None
+        self.skipped = ""
+        if not self.real.is_dir():
+            return
+        config = self.real / "config.toml"
+        text = config.read_text(encoding="utf-8", errors="replace") if config.is_file() else ""
+        if deny and re.search(r"(?m)^\s*\[\s*permission\s*\]|^\s*\[\[\s*permission\.rules\s*\]\]|^\s*permission\s*=", text):
+            # Their own permission rules: merging TOML by hand could break them, so their Kimi keeps its helpers.
+            self.skipped = ("Kimi's own permission rules are set in its config, so DGC can't switch off Kimi's helpers "
+                            "this turn; they run on your Kimi plan")
+            deny = set()
+        self.path = Path(tempfile.mkdtemp(prefix="dgc-kimi-home-"))
+        for entry in self.real.iterdir():
+            if entry.name != "config.toml":
+                (self.path / entry.name).symlink_to(entry)
+        if deny:
+            rules = ", ".join("{ decision = \"deny\", pattern = " + json.dumps(name) + ", scope = \"user\", reason = "
+                              + json.dumps(DENY_REASON) + " }" for name in sorted(deny))
+            text = text.rstrip("\n") + f"\n\n[permission]\nrules = [ {rules} ]\n"
+        (self.path / "config.toml").write_text(text, encoding="utf-8")
+        os.chmod(self.path / "config.toml", 0o600)
+
+    def env(self) -> dict:
+        return {**os.environ, "KIMI_CODE_HOME": str(self.path)} if self.path else dict(os.environ)
+
+    def close(self) -> None:
+        if not self.path:
+            return
+        try:
+            for entry in self.path.iterdir():
+                real = self.real / entry.name
+                if entry.name == "config.toml" or entry.is_symlink() or not entry.is_file() or not real.is_file():
+                    continue
+                grown, had = entry.read_bytes(), real.read_bytes()
+                if len(grown) > len(had) and grown.startswith(had):
+                    with open(real, "ab") as handle:                 # what Kimi added to it this turn
+                        handle.write(grown[len(had):])
+        except OSError:
+            pass
+        shutil.rmtree(self.path, ignore_errors=True)               # links are unlinked, never followed
+
+
 class Kimi:
     """One `kimi acp` process and the JSON-RPC between us."""
 
-    def __init__(self, binary: str):
+    def __init__(self, binary: str, env: dict | None = None):
         self.proc = subprocess.Popen([binary, "acp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                     stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", bufsize=1)
+                                     stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", bufsize=1,
+                                     env=env)
         self.inbox: queue.Queue = queue.Queue()
         self.said: list[str] = []
         self.next_id = 0
@@ -246,9 +308,19 @@ def fall_back(args: dict) -> None:
 
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
+    home = TurnHome(args["deny"])
+    try:
+        return run(args, home)
+    finally:
+        home.close()
+
+
+def run(args: dict, home: TurnHome) -> int:
     turn = Turn(args)
-    kimi = Kimi(args["binary"])
+    kimi = Kimi(args["binary"], home.env())
     sid = ""
+    if home.skipped:
+        out({"role": "meta", "type": "dgc.note", "text": home.skipped})
 
     def stop(*_):
         if sid:
@@ -258,6 +330,7 @@ def main(argv: list[str]) -> int:
             kimi.proc.terminate()
         except OSError:
             pass
+        home.close()
         os._exit(130)
 
     signal.signal(signal.SIGTERM, stop)
@@ -268,6 +341,7 @@ def main(argv: list[str]) -> int:
             "fs": {"readTextFile": False, "writeTextFile": False}, "terminal": False}}, handle, timeout=START_S)
     except (EOFError, TimeoutError, RpcError):
         kimi.proc.kill()
+        home.close()
         fall_back(args)                                      # never returns
         return 1
     cwd, servers = os.getcwd(), args["mcp"]

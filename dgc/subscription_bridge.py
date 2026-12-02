@@ -23,7 +23,8 @@ Main" nothing changes: the CLI keeps its own helpers, on its own plan.
 0.52.5: Qwen Code too (its own helper tool `agent` left unregistered; DGC's server named through a system settings file
 of DGC's for the turn), skills marked to fork denied by name for Claude Code, and a task call through the bridge read as
 a native turn reads it (a brief as fields made the helper's prompt). Kimi Code too, over its ACP mode
-(kimi_acp_relay: DGC's server in the session, its own Agent refused at its approval ask). Copilot keeps its own.
+(kimi_acp_relay: DGC's server in the session, its own Agent denied by a rule in a Kimi home made for the turn). Copilot
+keeps its own.
 """
 from __future__ import annotations
 
@@ -44,7 +45,7 @@ CLAUDE_OWN_HELPERS = ("Agent", "Task", "Workflow")  # Claude Code's helpers: Age
 # (2.1.3: with Agent off, a live turn fanned out through Workflow instead, on Claude: 30 Nov)
 CODEX_OWN_HELPERS = "features.multi_agent=false"  # Codex's spawn_agent & co. (stable, on by default)
 QWEN_OWN_HELPERS = ("agent",)                    # Qwen Code's helper tool (core tool-names AGENT), 0.52.5
-KIMI_OWN_HELPERS = "Agent"                       # Kimi Code's helper tool, refused at its approval ask (kimi_acp_relay)
+KIMI_OWN_HELPERS = "Agent"                       # Kimi Code's helper tool, denied by a permission rule (kimi_acp_relay)
 # Qwen Code reads its system settings from here unless QWEN_CODE_SYSTEM_SETTINGS_PATH names another file (its docs).
 QWEN_SYSTEM_SETTINGS = {"darwin": "/Library/Application Support/QwenCode/settings.json",
                         "win32": r"C:\ProgramData\qwen-code\settings.json"}

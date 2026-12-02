@@ -5406,8 +5406,9 @@ reasoning dimmed, and its answer as it arrives.
 - **Codex** — your ChatGPT Plus / Pro plan (`codex`).
 - **Qwen Code** — your Qwen OAuth plan (`qwen`).
 - **Kimi for Coding** — your Moonshot plan (`kimi`), run through Kimi Code's ACP mode (`kimi acp`): DGC
-  must be in `auto`, and DGC approves the tool actions Kimi asks about, refusing Kimi's own helpers
-  while your Sub-agents choice runs DGC's (a Kimi Code with no ACP mode runs in its prompt mode).
+  must be in `auto`, and DGC approves the tool actions Kimi asks about; while your Sub-agents choice
+  runs DGC's helpers, Kimi's own are denied by a rule in a Kimi home DGC makes for the turn (yours
+  linked in, your config copied, never written). A Kimi Code with no ACP mode runs in its prompt mode.
 - **GitHub Copilot CLI** — your Copilot plan (`copilot`).
 
 ## How it works (orchestration, not a token proxy)

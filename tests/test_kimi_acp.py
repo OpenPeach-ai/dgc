@@ -27,6 +27,12 @@ class KimiWorld(unittest.TestCase):
         home = self.base / "home"
         (home / ".kimi").mkdir(parents=True)
         (home / ".kimi" / "credentials").write_text("{}")            # signed in (the marker only)
+        self.kimi_home = home / ".kimi-code"                         # the user's own Kimi home
+        (self.kimi_home / "sessions").mkdir(parents=True)
+        (self.kimi_home / "credentials").mkdir()
+        self.user_config = 'default_model = "kimi-code/k3"\n\n[thinking]\nenabled = true\n'
+        (self.kimi_home / "config.toml").write_text(self.user_config)
+        (self.kimi_home / "session_index.jsonl").write_text('{"id": "session_old"}\n')
         self.bin = self.base / "bin"
         self.bin.mkdir()
         kimi = self.bin / "kimi"
@@ -78,6 +84,16 @@ class OverAcp(KimiWorld):
         self.assertIn(["mode", "default"], seen["config"], "its tools that need approval ask DGC")
         self.assertIn("KIMI_MCP_TOOL_TIMEOUT_MS", seen["env"], "a helper batch may take as long as the turn")
         self.assertNotIn("--mcp", argv, "DGC's server and its token are in a private file, not on a command line")
+        # Its own helper is switched off by a permission rule in a Kimi home made for the turn (2 Dec: Kimi's Agent never
+        # asks), with the user's own linked in and their config copied; theirs is never written.
+        self.assertNotEqual(seen["kimi_home"], str(self.kimi_home))
+        self.assertIn('[permission]\nrules = [ { decision = "deny", pattern = "Agent"', seen["kimi_config"])
+        self.assertTrue(seen["kimi_config"].startswith(self.user_config.rstrip("\n")), "their settings, as they are")
+        self.assertEqual(seen["linked"], ["credentials", "session_index.jsonl", "sessions"])
+        self.assertEqual((self.kimi_home / "config.toml").read_text(), self.user_config)
+        self.assertEqual((self.kimi_home / "session_index.jsonl").read_text(),
+                         '{"id": "session_old"}\n{"id": "session_new1"}\n', "what Kimi added reaches their own")
+        self.assertFalse(Path(seen["kimi_home"]).exists(), "the turn's home is gone after it")
         self.assertEqual(self.texts(events), "Handing both out. Both fixed.")
         self.assertEqual(self.texts(events, "thinking"), "Two files.")
         rows = [(e["name"], e.get("id")) for e in events if e["kind"] == "tool_call"]
@@ -96,6 +112,7 @@ class OverAcp(KimiWorld):
         self.assertEqual(seen["tools"], ["composio__GMAIL_FETCH_EMAILS"])
         self.assertEqual([a["answer"]["outcome"]["optionId"] for a in seen["asks"]], ["approve_once", "approve_once"])
         self.assertNotIn("KIMI_MCP_TOOL_TIMEOUT_MS", seen["env"])
+        self.assertNotIn("[permission]", seen["kimi_config"], "Same as Main: nothing switched off")
 
     def test_no_plugin_and_no_helper_choice_still_runs_over_acp_with_nothing_added(self):
         self.script({"own": "Agent"}, {"say": "Done."})
@@ -126,6 +143,13 @@ class OverAcp(KimiWorld):
         result, events, seen, _ = self.turn()
         self.assertFalse(result.get("ok"))
         self.assertIn("kimi login", json.dumps(result) + json.dumps(events))
+
+    def test_their_own_permission_rules_are_kept_and_the_turn_says_kimi_keeps_its_helpers(self):
+        (self.kimi_home / "config.toml").write_text(self.user_config + '\n[permission]\nrules = [ { decision = "allow", pattern = "Bash" } ]\n')
+        self.script({"own": "Agent"}, {"say": "Done."})
+        result, events, seen, _ = self.turn(HelperAgent([_task_schema()]))
+        self.assertEqual(seen["kimi_config"].count("[permission]"), 1, "theirs, never a second table that would break it")
+        self.assertIn("can't switch off Kimi's helpers", " ".join(e.get("text", "") for e in events if e["kind"] == "status"))
 
     def test_its_model_by_the_name_dgc_keeps_and_an_older_kimi_runs_in_prompt_mode(self):
         self.script({"say": "ok"})

@@ -46,6 +46,13 @@ if (HERE / "no-acp").exists():
     sys.stderr.write("error: unknown command 'acp'\n")
     sys.exit(1)
 run["mode"] = "acp"
+import os as _os
+_home = _os.environ.get("KIMI_CODE_HOME", "")
+run["kimi_home"] = _home
+if _home:
+    _h = Path(_home)
+    run["kimi_config"] = (_h / "config.toml").read_text() if (_h / "config.toml").exists() else ""
+    run["linked"] = sorted(e.name for e in _h.iterdir() if e.is_symlink())
 KNOWN = {"session_known"}
 CONFIG = [{"type": "select", "id": "model", "currentValue": "kimi-code/k3",
            "options": [{"value": "kimi-code/kimi-for-coding"}, {"value": "kimi-code/k3"}]},
@@ -156,6 +163,12 @@ for line in sys.stdin:
         send({"jsonrpc": "2.0", "id": mid, "result": {"protocolVersion": 1, "agentCapabilities": {"loadSession": True}}})
     elif method == "session/new":
         run["cwd"] = params.get("cwd")
+        if _home and (Path(_home) / "session_index.jsonl").exists():
+            # As a program may: the index rewritten whole (a new file over the link), one line longer.
+            index = Path(_home) / "session_index.jsonl"
+            tmp = Path(_home) / "session_index.jsonl.tmp"
+            tmp.write_text(index.read_text() + '{"id": "session_new1"}\n')
+            tmp.replace(index)
         start_servers(params.get("mcpServers") or [])
         keep()
         send({"jsonrpc": "2.0", "id": mid, "result": {"sessionId": "session_new1", "configOptions": CONFIG}})
