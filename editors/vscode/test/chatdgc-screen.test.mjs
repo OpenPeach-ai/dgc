@@ -1386,6 +1386,48 @@ test("a reply finishing leaves the reader where they were reading, not at its en
   } finally { await s.page.close(); }
 });
 
+test("scrolling up a few pixels at a time while a reply streams stops following; at the end it follows again", async (t) => {
+  // 0.52.5: "at the bottom" was anything within 48 px, so each small step up (a trackpad's) was undone by the reply's
+  // next part: a deep research run sends one every moment while it writes and checks, and its report couldn't be
+  // scrolled up. Moving up by any amount stops following now, and so does a wheel turned up, before it scrolls.
+  if (skipOrFail(t)) return;
+  const s = await openScreen();
+  try {
+    const text = Array.from({ length: 80 }, (_, i) => `Paragraph ${i + 1} of the reply, long enough to fill its line.`).join("\n\n");
+    await s.send({ type: "opened", conversation: conversation(), earlier: 0, busy: true, replyId: M(2), messages: [
+      { id: M(1), role: "user", text: "Solar prices" }, { id: M(2), role: "assistant", text: text.slice(0, 2400) }] });
+    await s.send({ type: "turn", state: "started", replyId: M(2) });
+    await s.send({ type: "delta", messageId: M(2), text: " More." }); await s.frame();
+    const away = () => s.page.evaluate(() => { const b = document.getElementById("cd-scroll"); return b.scrollHeight - b.scrollTop - b.clientHeight; });
+    assert.ok(await away() < 2, "it follows the reply to begin with");
+    for (let k = 0; k < 10; k++) {
+      await s.page.evaluate(() => { document.getElementById("cd-scroll").scrollTop -= 8; });
+      await s.frame();
+      await s.send({ type: "delta", messageId: M(2), text: ` Part ${k}.` });
+      await s.frame();
+    }
+    const climbed = await away();
+    assert.ok(climbed >= 70, `ten steps of 8 px up are kept, not pulled back to the end (${climbed} px from it)`);
+    await s.page.evaluate(() => { const b = document.getElementById("cd-scroll"); b.scrollTop = b.scrollHeight; });
+    await s.frame();
+    await s.send({ type: "delta", messageId: M(2), text: "\n\nA new paragraph at the end, after the reader came back down." }); await s.frame();
+    assert.ok(await away() < 2, "back at the end, it follows again");
+    // A page grown shorter under a reader at its end (the browser moves them up to the new end): still following.
+    await s.send({ type: "message", message: { id: M(2), role: "assistant", text: text.slice(0, 2000) } }); await s.frame();
+    assert.ok(await s.page.evaluate(() => { const b = document.getElementById("cd-scroll"); return b.scrollHeight > b.clientHeight + 200; }), "still longer than the view");
+    await s.send({ type: "delta", messageId: M(2), text: "\n\nAnd one more paragraph after the reply got shorter." }); await s.frame();
+    assert.ok(await away() < 2, "a shorter page under the reader keeps following");
+    // A wheel turned up a little, under the old 48 px, while the reply goes on: the reader stays where it took them.
+    const box = await s.page.locator("#cd-scroll").boundingBox();
+    await s.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await s.page.mouse.wheel(0, -40);
+    await s.frame();
+    await s.send({ type: "delta", messageId: M(2), text: "\n\nA paragraph that comes as the wheel turns up." }); await s.frame();
+    assert.ok(await away() > 30, `the reply's next part doesn't pull back a reader who turned the wheel up (${await away()} px from the end)`);
+    assert.deepEqual(s.errors, []);
+  } finally { await s.page.close(); }
+});
+
 test("a deep research table's column that held only citation marks goes with them, on the chat and in its Copy", async (t) => {
   // A Reel take (1 Dec): a "Source basis" column of [n] marks was left empty once the marks went.
   if (skipOrFail(t)) return;

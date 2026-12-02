@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.36.5 — 2026-12-01
+## 0.36.5 — 2026-12-03
 
 - **An archived Pip's page lines up.** Its purpose, Restore and Delete sat on the card's edge while one line was
   indented, behind a plain disclosure triangle. The page is now one group of rows, like a live Pip's page, each action
@@ -8,6 +8,13 @@
 - **A deep research report reads cleanly.** The citation check's lists under a report showed its Markdown as written
   ("nominal):** $1.96/Wp"); they show words. A table column that held only citation marks ("Source basis") goes with
   them on screen and in Copy instead of staying empty, and "pages read" counts pages read, not pages being fetched.
+- **A ChatDGC reply lets you scroll up while it's written.** "At the end" was anything within 48 px of it, so a small
+  step up (a trackpad's) was undone by the reply's next words; deep research sends them every moment while it writes and
+  checks its report, so the report couldn't be read from its top until it finished. Any step up now stops the chat
+  following the reply, and it follows again once you're back at the end, as Work and a Pip's chat do.
+- **A produced file's chip has its mark on its name's line in every font.** The mark sat up to 0.8 px off the name's
+  letters in some fonts (Arial-like ones among them); it now sits on the name's baseline, as a file link's mark does. A
+  chip whose mark can't be drawn keeps its height.
 - **The model picker answers at once** when you switch to a model for the first time (see the CLI changelog). This
   extension needs CLI 0.52.5 or newer.
 

@@ -5350,9 +5350,13 @@ text. A live page that has to run JavaScript is **Looking at a page**, not this.
 DuckDuckGo is the keyless default. `dgc setup` or `/search` picks another backend.
 
 - `/search` — show the current provider.
-- `/search duckduckgo` — keyless, and tried three ways in order: the `ddgs` client DGC ships
-  with, then DuckDuckGo's HTML endpoint, then its lite endpoint. The first one that returns
-  results answers; only if all three come back empty do you see an error.
+- `/search duckduckgo` — keyless. DGC reads DuckDuckGo's HTML page, then its lite page if that one
+  fails or comes back empty, and asks nobody else. DuckDuckGo refuses many searches at once, so DGC's
+  searches to it take turns, two seconds apart (deep research waits for its turn). If it still
+  answers with its "are you a person" page, DGC says so and leaves it alone for about half a minute:
+  searches in that time fail at once, saying why. For web search that doesn't pause, choose Ollama
+  (free with `ollama signin`), Brave or Tavily. Keyless picture search goes through the bundled
+  `ddgs` client to Bing's and DuckDuckGo's image search, and only those two.
 - `/search brave` · `/search tavily` — prompts (masked) for that provider's own API key. With a
   key already saved for it, Enter keeps that key and a single `-` removes it.
 - `/search searxng <url>` — a self-hosted instance. `search_url` in config is that base URL.
@@ -5770,8 +5774,9 @@ when you want to override it.
 ## Web search
 
 - `search_provider` (default `duckduckgo`) — which backend answers the agent's web searches:
-  `duckduckgo`, `brave`, `tavily`, `searxng` or `ollama`. DuckDuckGo needs no key: it uses the
-  bundled `ddgs` client, falling back to DGC's own HTML and lite parsing. Ollama needs no key when
+  `duckduckgo`, `brave`, `tavily`, `searxng` or `ollama`. DuckDuckGo needs no key: DGC reads its
+  HTML and lite pages itself, one request at a time (keyless pictures: the bundled `ddgs` client,
+  Bing and DuckDuckGo images). Ollama needs no key when
   Ollama on this computer is signed in; otherwise it uses its own key (an ollama.com API key).
 - `search_url` — a custom endpoint for a self-hosted search backend; empty uses the provider's own.
 - `search_api_key_brave`, `search_api_key_tavily`, `search_api_key_ollama` — each provider's own

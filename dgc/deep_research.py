@@ -693,10 +693,17 @@ class Research:
         pool = ThreadPoolExecutor(max_workers=search_workers(), thread_name_prefix="dgc-research-search")
         futures = [pool.submit(self._search_one, query, until) for query in queries]
         done, pending, answered = set(), set(futures), None
+        from .search import ddg_backlog
+        last_turn = 0.0                           # when the last search waiting its turn at DuckDuckGo begins
         while pending and not self.stopped():
+            # Keyless DuckDuckGo takes one request at a time (dgc/search.py DDG_SPACING): a search still waiting its
+            # turn hasn't begun, so the grace runs from when the last one waiting does.
+            backlog = ddg_backlog()
+            if backlog > 0:
+                last_turn = max(last_turn, time.monotonic() + backlog)
             left = until - time.monotonic()
             if answered is not None:
-                left = min(left, answered + SEARCH_GRACE - time.monotonic())
+                left = min(left, max(answered, last_turn) + SEARCH_GRACE - time.monotonic())
             if left <= 0:
                 break
             finished, pending = wait(pending, timeout=left, return_when=FIRST_COMPLETED)

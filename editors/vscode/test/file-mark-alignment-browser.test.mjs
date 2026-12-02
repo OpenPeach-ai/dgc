@@ -80,30 +80,48 @@ test("a file's mark has its middle on the middle of its name's lowercase letters
   } finally { await tab.close(); }
 });
 
-// A produced file's chip wears the same mark (main.css .chip.made-file[data-file-kind]::before). The chip is a flex row,
-// so vertical-align never applied there: centring the mark's box put its ink ~1px above the label's lowercase letters. A
-// centred box lands differently in each font's line box, so the chip is held to 1px, which the old -1px rule missed.
-const chipPage = (show) => `<!doctype html><html><head><style>${tokensCss}${mainCss}</style><style>
-  :root { --sans: "DejaVu Sans", "Liberation Sans", Helvetica, Arial, sans-serif; }
+// A produced file's chip wears the same mark (main.css .chip.made-file[data-file-kind]::before). The chip is a flex row:
+// until 0.52.5 the mark's box was centred in it, which lands differently in each font's line box (on the letters in DejaVu,
+// 0.8px low in Liberation Sans and Ubuntu, 0.5px high in Cantarell). It sits on the label's baseline now, as a link's mark
+// does, and is held to the same 0.6px in every font here (a font not installed falls back, and must hold too).
+const FONTS = ["DejaVu Sans", "Liberation Sans", "Arial", "Noto Sans", "Ubuntu", "Cantarell"];
+const chipPage = (font, show, glyphs = true) => `<!doctype html><html><head><style>${tokensCss}${mainCss}</style><style>
+  :root { --sans: "${font}", "DejaVu Sans", sans-serif; }
   body { margin: 0; padding: 30px; background: #000; }
   .chip.made-file { background: #000 !important; border-color: #000 !important; }
   .chip.made-file, .chip.made-file::before, .chip-label { color: transparent !important; }
   ${show}
-</style></head><body><button class="chip made-file" data-link-kind="file" data-file-kind="python"><span class="chip-label">ca</span></button></body></html>`;
+</style></head><body class="${glyphs ? "" : "no-file-glyphs"}"><button class="chip made-file" data-link-kind="file" data-file-kind="python"><span class="chip-label">ca</span></button></body></html>`;
 
-test("a produced file's chip has its mark's middle on its label's lowercase letters", async (t) => {
+test("a produced file's chip has its mark's middle on its label's lowercase letters, in each font", async (t) => {
   if (skipOrFail(t)) return;
   const tab = await browser.newPage({ viewport: { width: 300, height: 100 }, deviceScaleFactor: 3 });
   try {
-    const ink = {};
-    for (const [part, show] of [["mark", ".chip.made-file::before { color: #fff !important; }"], ["letters", ".chip-label { color: #fff !important; }"]]) {
-      await tab.setContent(chipPage(show));
-      await tab.evaluate(() => document.fonts.ready);
-      ink[part] = inkRows(await tab.screenshot({ clip: { x: 0, y: 0, width: 300, height: 100 } }));
-      assert.ok(ink[part].top >= 0, `the chip's ${part} drew something`);
+    for (const font of FONTS) {
+      const ink = {};
+      for (const [part, show] of [["mark", ".chip.made-file::before { color: #fff !important; }"], ["letters", ".chip-label { color: #fff !important; }"]]) {
+        await tab.setContent(chipPage(font, show));
+        await tab.evaluate(() => document.fonts.ready);
+        ink[part] = inkRows(await tab.screenshot({ clip: { x: 0, y: 0, width: 300, height: 100 } }));
+        assert.ok(ink[part].top >= 0, `${font}: the chip's ${part} drew something`);
+      }
+      const off = (ink.mark.centre - ink.letters.centre) / 3;
+      assert.ok(Math.abs(off) <= 0.6, `${font}: the chip's mark is ${off.toFixed(2)} px from its label's lowercase middle (over 0.6 px)`);
     }
-    const off = (ink.mark.centre - ink.letters.centre) / 3;
-    assert.ok(Math.abs(off) <= 1, `the chip's mark is ${off.toFixed(2)} px from its label's lowercase middle (over 1 px)`);
   } finally { await tab.close(); }
 });
 
+test("a produced file's chip is as tall with its mark as without it, the mark taking no room of its own", async (t) => {
+  if (skipOrFail(t)) return;
+  const tab = await browser.newPage({ viewport: { width: 300, height: 100 } });
+  try {
+    const height = async (glyphs) => {
+      await tab.setContent(chipPage("DejaVu Sans", "", glyphs));
+      await tab.evaluate(() => document.fonts.ready);
+      return tab.evaluate(() => document.querySelector(".chip").getBoundingClientRect().height);
+    };
+    const withMark = await height(true), without = await height(false);
+    assert.ok(Math.abs(withMark - without) < 0.1, `with its mark ${withMark}px, without ${without}px`);
+    assert.ok(Math.abs(withMark - 24.52) < 0.1, `as tall as when the mark's 1.32em box set its height (24.52px at 11px): ${withMark}px`);
+  } finally { await tab.close(); }
+});

@@ -4,7 +4,7 @@ Release notes for the `dgc` command-line tool and `dgc serve`. The VS Code exten
 [changelog](editors/vscode/CHANGELOG.md), and so does the SDK ([sdk/CHANGELOG.md](sdk/CHANGELOG.md)).
 Earlier releases are listed at <https://vibedgc.com/changelog>.
 
-## 0.52.5 — 2026-12-01
+## 0.52.5 — 2026-12-03
 
 - **Helpers run on the model you chose for them with Qwen Code as Main, too.** Qwen Code started helpers of its own on
   its own model and your plan; for each such turn DGC now gives it DGC's helper tool and leaves its own unregistered,
@@ -39,6 +39,14 @@ Earlier releases are listed at <https://vibedgc.com/changelog>.
   says "the site refused it (403)", "it took too long" or "it couldn't be reached". The screen is told pages read from
   the start, so the count no longer runs 4, 1, 2, 4 in the first round, and a report's export drops a table column that
   only its citation marks filled.
+- **Web search with DuckDuckGo asks DuckDuckGo, and only DuckDuckGo.** The keyless search went first through a client
+  package that, on its default setting, sent your search words to Wikipedia, Grokipedia and engines picked at random
+  (Google, Bing and Yandex among them). DGC now reads DuckDuckGo's own pages, and their results keep their snippets.
+- **Deep research with DuckDuckGo no longer loses its searches.** DuckDuckGo stops answering a burst: research's four
+  searches at once got its "are you a person" page after about a dozen, and each was read as "no results". Searches to
+  it now take turns, two seconds apart, and research waits for its turn; if DuckDuckGo still asks for proof, DGC says
+  so plainly, leaves it alone for half a minute, and names the searches that don't pause (Ollama, free with
+  `ollama signin`; Brave; Tavily). Keyless picture search names what it asks: Bing's and DuckDuckGo's image search.
 - **A Pip's changes leave out what your project ignores.** A virtual environment a Pip made, and its links, were listed
   as changes (then held back at Apply) although your .gitignore leaves them out. Tools a Pip fetches for itself now go
   in its own Tools folder, never inside a project's copy.

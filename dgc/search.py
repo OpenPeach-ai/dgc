@@ -2,8 +2,8 @@
 
 DuckDuckGo (keyless, the default floor) · Brave · Tavily (API key) · SearXNG (self-hosted URL) ·
 Ollama (this computer's signed-in Ollama, else an ollama.com API key).
-DuckDuckGo is tried three ways: the bundled `ddgs` client, then DGC's own parse of the HTML
-endpoint, then the lite endpoint. The other providers are plain HTTP through `requests`. Configured in ~/.dgc/config.json via
+DuckDuckGo is DGC's own read of its HTML page, then of its lite page, one request at a time (it refuses bursts).
+The other providers are plain HTTP through `requests`. Configured in ~/.dgc/config.json via
 `search_provider` / `search_url`, with each keyed provider's own key in ~/.dgc/secrets.json (`search_api_key_brave`,
 `_tavily`, `_ollama`), set by `dgc setup`, the `/search` command or Settings. A search sends only the key saved for the
 provider in use.
@@ -13,6 +13,8 @@ from __future__ import annotations
 import html
 import os
 import re
+import threading
+import time
 
 import requests
 
@@ -47,40 +49,60 @@ def _fmt(results: list[tuple[str, str, str]], query: str) -> str:
     return "\n".join(out)
 
 
-def _ddgs_package(query: str, n: int) -> list[tuple[str, str, str]]:
-    """The maintained `ddgs` client, which DGC installs (see requirements.lock).
+# DuckDuckGo refuses a burst. Measured from one computer on 3 Dec 2026: four searches at once (each asking two pages)
+# got its "are you a person" page (HTTP 202) for every search after the 11th; one request a second got it after 19;
+# one every two seconds answered 40 of 40. The block lifted 15-30 s later, and asking again sooner keeps it going.
+# So every DuckDuckGo request in this process waits its turn, DDG_SPACING after the one before, and after that page
+# DuckDuckGo isn't asked again for DDG_REST: those searches fail at once, saying why, instead of failing slowly.
+DDG_SPACING = 2.0
+DDG_REST = 35.0
+_ddg_lock = threading.Lock()
+_ddg_next = 0.0
+_ddg_rest_until = 0.0
+DDG_CHECK_PAGE = ("DuckDuckGo is pausing searches from this computer for a moment: after many searches in a short time "
+                  "it asks for proof that a person is searching. It usually lifts within a minute, and DGC waits "
+                  "before asking it again. For web search that doesn't pause, choose Ollama (free with `ollama "
+                  "signin`), Brave or Tavily in Settings → Web search, or `/search ollama|brave|tavily`.")
 
-    It impersonates a browser's TLS fingerprint, so it keeps working where a plain scrape is
-    refused. DGC still carries its own two fallbacks below, for an install that lacks the package
-    (an older tree, a stripped environment) or a version that breaks.
-    """
-    try:
-        from ddgs import DDGS                                   # type: ignore[import-not-found]
-    except ImportError:
-        try:
-            from duckduckgo_search import DDGS                  # type: ignore[import-not-found,no-redef]
-        except ImportError:
-            raise LookupError("no ddgs package installed") from None
-    with DDGS() as client:
-        rows = list(client.text(query, max_results=n) or [])
-    out: list[tuple[str, str, str]] = []
-    for row in rows[:n]:
-        if not isinstance(row, dict):
-            continue
-        title = str(row.get("title") or "").strip()
-        url = str(row.get("href") or row.get("url") or row.get("link") or "").strip()
-        body = str(row.get("body") or row.get("snippet") or row.get("description") or "").strip()
-        if title and url.startswith("http"):
-            out.append((title, url, body))
-    return out
+
+class _CheckPage(Exception):
+    """DuckDuckGo answered with its are-you-a-person page rather than results."""
+
+
+def _ddg_resting() -> bool:
+    return time.monotonic() < _ddg_rest_until
+
+
+def ddg_backlog() -> float:
+    """Seconds until every DuckDuckGo request already waiting for its turn has begun (0 when none waits)."""
+    with _ddg_lock:
+        return max(0.0, _ddg_next - DDG_SPACING - time.monotonic())
+
+
+def _ddg_post(url: str, query: str) -> str:
+    """One request to DuckDuckGo, in its turn. Raises SearchError while DuckDuckGo is left alone, _CheckPage when it
+    answers with its check page."""
+    global _ddg_next
+    with _ddg_lock:
+        if _ddg_resting():
+            raise SearchError(DDG_CHECK_PAGE)
+        start = max(time.monotonic(), _ddg_next)
+        _ddg_next = start + DDG_SPACING
+    if start > time.monotonic():
+        time.sleep(start - time.monotonic())
+        if _ddg_resting():                      # the check page came while this one waited
+            raise SearchError(DDG_CHECK_PAGE)
+    r = requests.post(url, data={"q": query}, headers=_UA, timeout=20)
+    if r.status_code == 202 or "bots use DuckDuckGo too" in (r.text or ""):
+        raise _CheckPage()
+    r.raise_for_status()
+    return r.text
 
 
 def _ddg_lite(query: str, n: int) -> list[tuple[str, str, str]]:
     """DuckDuckGo's lite endpoint: a plain results table, served when the HTML one blocks us."""
-    r = requests.post("https://lite.duckduckgo.com/lite/", data={"q": query}, headers=_UA, timeout=20)
-    r.raise_for_status()
     results: list[tuple[str, str, str]] = []
-    rows = re.split(r"<tr[^>]*>", r.text)
+    rows = re.split(r"<tr[^>]*>", _ddg_post("https://lite.duckduckgo.com/lite/", query))
     pending: tuple[str, str] | None = None
     for row in rows:
         # The lite page writes its attributes in either order and quotes them either way.
@@ -107,18 +129,22 @@ def _ddg_lite(query: str, n: int) -> list[tuple[str, str, str]]:
 
 
 def _duckduckgo(query: str, n: int) -> list[tuple[str, str, str]]:
-    """Keyless DuckDuckGo, tried three ways: the `ddgs` package if installed, then the HTML
-    endpoint DGC parses itself, then the lite endpoint. Only an empty result from all three, or
-    the last error, reaches the user."""
+    """Keyless DuckDuckGo: DGC's own read of its HTML page, then of its lite page. Only DuckDuckGo is asked. (The
+    `ddgs` package was asked first until 0.52.5: on its default it sends the words to Wikipedia, Grokipedia and
+    engines picked at random, Google, Bing and Yandex among them, and its own DuckDuckGo route got the check page
+    where a plain request got results.) An empty result from both, or the last error, reaches the user."""
+    global _ddg_rest_until
     problems: list[str] = []
-    for label, attempt in (("ddgs package", _ddgs_package),
-                           ("html endpoint", _ddg_html),
-                           ("lite endpoint", _ddg_lite)):
+    for label, attempt in (("html endpoint", _ddg_html), ("lite endpoint", _ddg_lite)):
         try:
             results = attempt(query, n)
-        except LookupError:
-            continue                                   # no package in this environment: fall through
-        except Exception as exc:                       # network, parse, or a package's own error
+        except SearchError:
+            raise                                      # DuckDuckGo is being left alone: said at once
+        except _CheckPage:
+            with _ddg_lock:                            # its lite page is behind the same check: leave both alone
+                _ddg_rest_until = max(_ddg_rest_until, time.monotonic() + DDG_REST)
+            raise SearchError(DDG_CHECK_PAGE) from None
+        except Exception as exc:                       # network or parse
             problems.append(f"{label}: {type(exc).__name__}: {str(exc)[:120]}")
             continue
         if results:
@@ -130,22 +156,21 @@ def _duckduckgo(query: str, n: int) -> list[tuple[str, str, str]]:
 
 
 def _ddg_html(query: str, n: int) -> list[tuple[str, str, str]]:
-    r = requests.post("https://html.duckduckgo.com/html/", data={"q": query}, headers=_UA, timeout=20)
-    r.raise_for_status()
-    text = r.text
+    text = _ddg_post("https://html.duckduckgo.com/html/", query)
     results: list[tuple[str, str, str]] = []
-    # each result block has a result__a link and (usually) a result__snippet
-    for m in re.finditer(
-        r'result__a[^>]*href="(?P<u>[^"]+)"[^>]*>(?P<t>.*?)</a>.*?'
-        r'(?:result__snippet[^>]*>(?P<s>.*?)</a>|result__snippet[^>]*>(?P<s2>.*?)</div>)?',
-        text, re.S,
-    ):
+    # Each result is a result__a link, then (usually) a result__snippet before the next result's link. The snippet is
+    # looked for in that stretch only: one pattern for both made the snippet optional after a lazy gap, so it was
+    # never kept (unseen until 0.52.5, while the ddgs package answered first).
+    links = list(re.finditer(r'result__a[^>]*href="(?P<u>[^"]+)"[^>]*>(?P<t>.*?)</a>', text, re.S))
+    for i, m in enumerate(links):
         url = html.unescape(m.group("u"))
         mu = re.search(r"uddg=([^&]+)", url)  # DDG wraps the real url
         if mu:
             url = requests.utils.unquote(mu.group(1))
         title = html.unescape(re.sub(r"<[^>]+>", "", m.group("t"))).strip()
-        snip = html.unescape(re.sub(r"<[^>]+>", "", (m.group("s") or m.group("s2") or ""))).strip()
+        stretch = text[m.end():links[i + 1].start() if i + 1 < len(links) else len(text)]
+        found = re.search(r"result__snippet[^>]*>(?P<s>.*?)</(?:a|div|td)>", stretch, re.S)
+        snip = " ".join(html.unescape(re.sub(r"<[^>]+>", "", found.group("s") if found else "")).split())
         if title and url.startswith("http"):
             results.append((title, url, snip))
         if len(results) >= n:
@@ -416,16 +441,24 @@ def _picture(title, image, thumbnail, page, width=0, height=0) -> dict | None:
             "url": page[:2000], "site": _site(page), "width": _size(width), "height": _size(height)}
 
 
+IMAGE_ENGINES = "bing,duckduckgo"
+
+
 def _ddgs_images(query: str, n: int) -> list[dict]:
+    # Keyless pictures come through the ddgs package from Bing's and DuckDuckGo's image search, and only those two
+    # (named, so a later version of the package can't add engines the docs don't name). The older duckduckgo_search
+    # package asks DuckDuckGo only, and takes no engine list.
+    named: dict = {"backend": IMAGE_ENGINES}
     try:
         from ddgs import DDGS                                   # type: ignore[import-not-found]
     except ImportError:
+        named = {}
         try:
             from duckduckgo_search import DDGS                  # type: ignore[import-not-found,no-redef]
         except ImportError:
-            raise SearchError("image search with DuckDuckGo needs the ddgs package, which this install lacks") from None
+            raise SearchError("keyless image search needs the ddgs package, which this install lacks") from None
     with DDGS() as client:
-        rows = list(client.images(query, max_results=n, safesearch="moderate") or [])
+        rows = list(client.images(query, max_results=n, safesearch="moderate", **named) or [])
     return [_picture(r.get("title"), r.get("image"), r.get("thumbnail"), r.get("url"), r.get("width"), r.get("height"))
             for r in rows if isinstance(r, dict)]
 

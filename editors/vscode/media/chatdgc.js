@@ -151,8 +151,39 @@
   }
   /** Something new was written at the end: if you're reading back, the pill says so. */
   const noteNew = () => { if (!pinned) unread = true; };
-  scroller.addEventListener("scroll", () => { pinned = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 48; paintLatest(); });
-  const follow = () => { if (pinned) scroller.scrollTop = scroller.scrollHeight; paintLatest(); };
+  // Following stops as soon as the reader moves up, by any amount. A smooth scroll (the wheel's, a link's) moves a few
+  // pixels in its first frame, still "at the bottom", and the reply's next part pulled the reader back to the end: a
+  // deep research run sends a part every moment while it writes and checks, so its report couldn't be scrolled up
+  // (0.52.5). At the bottom and not going up, it follows again; a page grown shorter under a reader at its very end
+  // (the browser moves them up to the new end) still follows.
+  // The scroll event of following itself comes a frame later and decides nothing: a wheel turned up in between
+  // would otherwise be undone by it (a reply streaming follows every frame, so that frame is nearly always there).
+  let lastTop = scroller.scrollTop, followedTo = null;
+  scroller.addEventListener("scroll", () => {
+    const top = scroller.scrollTop, away = scroller.scrollHeight - top - scroller.clientHeight;
+    const own = followedTo !== null && Math.abs(top - followedTo) < 1;
+    followedTo = null;
+    if (own) { /* following's own move */ }
+    else if (top < lastTop - 1 && away > 2) pinned = false;
+    else if (away < 48) pinned = true;
+    lastTop = top;
+    paintLatest();
+  });
+  // The wheel and the keys say "up" before the browser's smooth scroll takes its first step: a part drawn in between
+  // would set the place and so cancel that scroll.
+  scroller.addEventListener("wheel", (e) => { if (e.deltaY < 0) pinned = false; }, { passive: true });
+  scroller.addEventListener("keydown", (e) => {
+    if (["PageUp", "ArrowUp", "Home"].includes(e.key) && !e.target.closest?.("input, textarea, [contenteditable]")) pinned = false;
+  });
+  // Already at the end: the place isn't set at all (setting it, even to where it is, cancels a smooth scroll the
+  // reader has begun).
+  const follow = () => {
+    if (pinned && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 0.5) {
+      scroller.scrollTop = scroller.scrollHeight;
+      followedTo = scroller.scrollTop;
+    }
+    paintLatest();
+  };
   if (toLatest) toLatest.addEventListener("click", () => { pinned = true; unread = false; scroller.scrollTop = scroller.scrollHeight; paintLatest(); input.focus(); });
   if (typeof ResizeObserver === "function") new ResizeObserver(() => paintLatest()).observe(scroller);
   // An open thinking box scrolls on its own (wheel, trackpad, or the keys once it has focus), and follows its words

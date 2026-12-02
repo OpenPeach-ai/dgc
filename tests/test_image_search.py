@@ -40,8 +40,8 @@ class ImageSearchTests(unittest.TestCase):
             def __exit__(self, *a):
                 return False
 
-            def images(self, query, max_results, safesearch):
-                asked.update(query=query, n=max_results, safe=safesearch)
+            def images(self, query, max_results, safesearch, backend):
+                asked.update(query=query, n=max_results, safe=safesearch, engines=backend)
                 return [{"title": "Hagia Sophia Interior", "image": "https://cdn.example/full.jpg",
                          "thumbnail": "https://tse1.mm.bing.net/th?id=1", "url": "https://www.designboyo.com/topic/",
                          "height": "1113", "width": "1600", "source": "Bing"},
@@ -49,7 +49,8 @@ class ImageSearchTests(unittest.TestCase):
                          "url": "https://x.example/"}]
         with patch.dict(sys.modules, {"ddgs": types.SimpleNamespace(DDGS=DDGS)}):
             found = search.images("Hagia Sophia interior", "duckduckgo")
-        self.assertEqual(asked, {"query": "Hagia Sophia interior", "n": 8, "safe": "moderate"})
+        self.assertEqual(asked, {"query": "Hagia Sophia interior", "n": 8, "safe": "moderate", "engines": "bing,duckduckgo"},
+                         "only the two image searches the docs name (0.52.5)")
         self.assertEqual(found, [{"title": "Hagia Sophia Interior", "image": "https://cdn.example/full.jpg",
                                   "thumbnail": "https://tse1.mm.bing.net/th?id=1", "url": "https://www.designboyo.com/topic/",
                                   "site": "designboyo.com", "width": 1600, "height": 1113}],

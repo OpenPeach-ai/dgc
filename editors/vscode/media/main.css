@@ -871,21 +871,23 @@ body.hide-reasoning .msg.dgc > .role + .disclosure + .reasoning + .msg.user { ma
    bubble kept the browser's default button styling and rendered as a WHITE BOX on the dark panel.
    Shipped that way in 0.29.0. */
 .chip.made-file {
-  display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  display: inline-flex; align-items: baseline; gap: 6px; max-width: 100%;
   font: var(--w-reg) var(--t-xs)/1.2 var(--sans);
   background: var(--surface2); color: var(--text);
   border: 1px solid var(--border); border-radius: var(--r-sm);
-  padding: var(--sp-1) var(--sp-2);
+  /* The mark (below) takes no height, so 0.06em each side keeps the chip as tall as when its 1.32em mark set it. */
+  padding: calc(var(--sp-1) + 0.06em) var(--sp-2);
   cursor: pointer; min-width: 0; text-align: left;
 }
 .chip.made-file:hover { border-color: var(--border-strong); color: var(--text-strong); }
 .chip.made-file:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 2px; }
 .chip.made-file .chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip.made-file .chip-size { color: var(--faint); font-variant-numeric: tabular-nums; flex: none; }
-/* A flex item: vertical-align does nothing here (the -1px it had never applied), and centring its box put the mark's ink
-   about 1px above the label's lowercase letters (30 Nov, measured in Chrome at the chip's 11px). The nudge puts its middle
-   on theirs, as a file link's is (file-mark-alignment-browser.test.mjs). */
-.chip.made-file[data-file-kind]::before { position: relative; top: 0.07em; margin-right: 0; }
+/* The mark sits on the label's baseline, as a file link's does, so its middle lands on the middle of the label's
+   lowercase letters in any font. Centred by its box (until 0.52.5) it moved with each font's line box: on the letters in
+   DejaVu, 0.8px low in Liberation Sans and Ubuntu, 0.5px high in Cantarell (3 Dec, measured in Chrome). Its line-height 0
+   keeps its tall box out of the row's height. file-mark-alignment-browser.test.mjs measures the ink in several fonts. */
+.chip.made-file[data-file-kind]::before { position: relative; top: 0.285em; line-height: 0; margin-right: 0; }
 /* What the model said the file is, on the chip itself: before, it was only in the hover label. */
 .chip.made-file .chip-caption { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1000 auto; }
 /* With a caption the name keeps its whole width (up to 60%): flex shrinks by weight, so even a caption that gives way

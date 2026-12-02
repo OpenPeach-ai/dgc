@@ -7,6 +7,7 @@ import re
 import tempfile
 import threading
 import unittest
+import unittest.mock
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -264,6 +265,39 @@ class Loop(Stand):
         how = run.how()
         self.assertIn("4 searches (3 failed)", how)
         self.assertIn("Many searches failed, so it read from fewer sources than it could have.", how)
+
+    def test_searches_waiting_their_turn_at_duckduckgo_are_waited_for(self):
+        """Keyless DuckDuckGo takes one request at a time, two seconds apart (dgc/search.py, 0.52.5): a round's grace
+        runs from when the last search waiting its turn begins, so a paced round isn't cut short and counted failed."""
+        from dgc import search as web
+
+        class Page:
+            status_code, text = 200, ""
+
+            def raise_for_status(self):
+                pass
+        for name, value in (("_ddg_next", 0.0), ("_ddg_rest_until", 0.0), ("DDG_SPACING", 0.5)):
+            self.addCleanup(setattr, web, name, getattr(web, name))
+            setattr(web, name, value)
+        original = self.web.search
+        sent = unittest.mock.patch.object(web.requests, "post", lambda *a, **k: Page())
+        sent.start()
+        self.addCleanup(sent.stop)
+
+        def paced(query):
+            web._ddg_post("https://html.duckduckgo.com/html/", query)           # waits its turn, as a real one does
+            return original(query)
+        self.web.search = paced
+        self.world["answers"]["search"] = lambda user: {"enough": False, "searches": [] if notes_in(user) else
+                                                        ["home loan rates", "home loan fees", "home loan tenure",
+                                                         "home loan tax"]}
+        for name, value in (("SEARCH_SECONDS", 10), ("SEARCH_GRACE", 0.3), ("SEARCH_WORKERS", 4)):
+            self.addCleanup(setattr, research, name, getattr(research, name))
+            setattr(research, name, value)
+        state = {"depth": "standard"}
+        self.run_(state)
+        self.assertEqual(self.kinds(state, "error"), [], "no search counted as too slow while it waited its turn")
+        self.assertEqual((int(state.get("failed") or 0), state["found"]), (0, 32))
 
     def test_the_time_is_a_budget_too(self):
         now = [0.0]

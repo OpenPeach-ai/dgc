@@ -1,13 +1,16 @@
-"""Keyless DuckDuckGo search is tried three ways, in order.
+"""Keyless DuckDuckGo search: DGC's own read of its HTML page, then of its lite page, and only DuckDuckGo is asked.
 
-The bundled `ddgs` client first (it presents itself as a browser, so it is not refused the way a
-plain scrape is), then DGC's own parse of the HTML endpoint, then the lite endpoint. An install
-without the package, or a version of it that breaks, falls through instead of failing. Only when
-all three come back empty does the user see an error, and it names what failed and what to do.
+Until 0.52.5 the bundled `ddgs` client was asked first. On its default it sends the words to Wikipedia, Grokipedia and
+engines picked at random (Google, Bing and Yandex among them), and its own DuckDuckGo route got the check page where a
+plain request got results (3 Dec 2026). DuckDuckGo also refuses a burst: research's four searches at once got its
+"are you a person" page (HTTP 202) after the 11th, read as "no results". Requests now wait their turn, two seconds
+apart, and after the check page DuckDuckGo is left alone for a while: those searches fail at once, saying why.
 """
 from __future__ import annotations
 
 import sys
+import threading
+import time
 import types
 import unittest
 from pathlib import Path
@@ -32,6 +35,11 @@ LITE_PAGE = """
 <tr><td>&nbsp;</td><td class='result-snippet'>The <b>official</b> documentation</td></tr>
 """
 
+# What DuckDuckGo answers a burst with (trimmed from the real page, 3 Dec 2026).
+CHECK_PAGE = ("<html><body><div class='anomaly-modal__title'>Unfortunately, bots use DuckDuckGo too.</div>"
+              "<div>Please complete the following challenge to confirm this search was made by a human.</div>"
+              "<div>Select all squares containing a duck:</div></body></html>")
+
 
 class _Response:
     def __init__(self, text: str = "", status: int = 200) -> None:
@@ -44,9 +52,8 @@ class _Response:
 
 
 class FakeDDGS:
-    """Stands in for the ddgs package's client."""
+    """Stands in for the ddgs package's client: it would answer, if asked."""
 
-    rows: list[dict] = []
     used = False
 
     def __enter__(self):
@@ -56,93 +63,130 @@ class FakeDDGS:
     def __exit__(self, *exc):
         return False
 
-    def text(self, query, max_results=6):
-        return self.rows[:max_results]
+    def text(self, query, max_results=6, **named):
+        return [{"title": "From an engine nobody chose", "href": "https://elsewhere.example/", "body": "x"}]
 
 
-def install_fake_package(rows: list[dict]) -> dict:
-    FakeDDGS.rows = rows
-    FakeDDGS.used = False
-    module = types.ModuleType("ddgs")
-    module.DDGS = FakeDDGS                                  # type: ignore[attr-defined]
-    return {"ddgs": module}
+class Fresh(unittest.TestCase):
+    """Each test starts with DuckDuckGo's turn free and no pause, and spacing small enough not to slow the suite."""
 
+    spacing = 0.0
 
-class SearchChainTest(unittest.TestCase):
     def setUp(self):
         self.calls: list[str] = []
+        for name, value in (("_ddg_next", 0.0), ("_ddg_rest_until", 0.0), ("DDG_SPACING", self.spacing)):
+            self.addCleanup(setattr, search_mod, name, getattr(search_mod, name))
+            setattr(search_mod, name, value)
+        self.addCleanup(setattr, search_mod, "_ddg_rest_until", 0.0)
 
-    def post(self, html_text: str = "", lite_text: str = "", fail: set[str] = frozenset()):
+    def post(self, html_text: str = HTML_PAGE, lite_text: str = "", fail: set[str] = frozenset(),
+             html_status: int = 200):
         def _post(url, data=None, headers=None, timeout=None):
             where = "lite" if "lite.duckduckgo" in url else "html"
             self.calls.append(where)
             if where in fail:
                 raise search_mod.requests.ConnectionError("blocked")
-            return _Response(lite_text if where == "lite" else html_text)
+            if where == "lite":
+                return _Response(lite_text)
+            return _Response(html_text, html_status)
         return _post
 
-    def test_the_package_is_used_first_when_installed(self):
-        modules = install_fake_package([
-            {"title": "Python docs", "href": "https://docs.python.org/3/", "body": "official"}])
-        with patch.dict(sys.modules, modules), patch.object(search_mod.requests, "post", self.post()):
-            results = search_mod._duckduckgo("python", 3)
-        self.assertTrue(FakeDDGS.used)
-        self.assertEqual(results, [("Python docs", "https://docs.python.org/3/", "official")])
-        self.assertEqual(self.calls, [], "no HTTP of our own when the package answered")
 
-    def test_without_the_package_the_html_endpoint_answers(self):
-        with patch.dict(sys.modules, {"ddgs": None, "duckduckgo_search": None}), \
-                patch.object(search_mod.requests, "post", self.post(html_text=HTML_PAGE)):
+class SearchChainTest(Fresh):
+    def test_only_duckduckgo_is_asked_never_the_package(self):
+        FakeDDGS.used = False
+        module = types.ModuleType("ddgs")
+        module.DDGS = FakeDDGS                              # type: ignore[attr-defined]
+        with patch.dict(sys.modules, {"ddgs": module}), patch.object(search_mod.requests, "post", self.post()):
             results = search_mod._duckduckgo("python", 3)
-        self.assertEqual(results[0][0], "Python docs")
-        self.assertEqual(results[0][1], "https://docs.python.org/3/", "the redirect wrapper is unwrapped")
+        self.assertFalse(FakeDDGS.used, "the package would send the words to other engines")
+        self.assertEqual(results, [("Python docs", "https://docs.python.org/3/", "The official documentation")])
         self.assertEqual(self.calls, ["html"])
 
+    def test_the_html_page_answers_and_its_redirect_is_unwrapped(self):
+        with patch.object(search_mod.requests, "post", self.post()):
+            results = search_mod._duckduckgo("python", 3)
+        self.assertEqual(results[0][1], "https://docs.python.org/3/")
+
     def test_a_blocked_html_endpoint_falls_through_to_lite(self):
-        with patch.dict(sys.modules, {"ddgs": None, "duckduckgo_search": None}), \
-                patch.object(search_mod.requests, "post",
-                             self.post(lite_text=LITE_PAGE, fail={"html"})):
+        with patch.object(search_mod.requests, "post", self.post(lite_text=LITE_PAGE, fail={"html"})):
             results = search_mod._duckduckgo("python", 3)
         self.assertEqual(self.calls, ["html", "lite"])
-        self.assertEqual(results, [("Python docs", "https://docs.python.org/3/",
-                                    "The official documentation")])
+        self.assertEqual(results, [("Python docs", "https://docs.python.org/3/", "The official documentation")])
 
     def test_an_empty_html_page_also_falls_through(self):
-        with patch.dict(sys.modules, {"ddgs": None, "duckduckgo_search": None}), \
-                patch.object(search_mod.requests, "post",
-                             self.post(html_text="<html>nothing</html>", lite_text=LITE_PAGE)):
+        with patch.object(search_mod.requests, "post", self.post(html_text="<html>nothing</html>", lite_text=LITE_PAGE)):
             results = search_mod._duckduckgo("python", 3)
         self.assertEqual(self.calls, ["html", "lite"])
         self.assertEqual(len(results), 1)
 
-    def test_a_broken_package_does_not_stop_the_chain(self):
-        class Exploding(FakeDDGS):
-            def text(self, query, max_results=6):
-                raise RuntimeError("primp said no")
-        module = types.ModuleType("ddgs")
-        module.DDGS = Exploding                             # type: ignore[attr-defined]
-        with patch.dict(sys.modules, {"ddgs": module}), \
-                patch.object(search_mod.requests, "post", self.post(html_text=HTML_PAGE)):
-            results = search_mod._duckduckgo("python", 3)
-        self.assertEqual(results[0][0], "Python docs")
-
-    def test_all_three_failing_says_what_to_do(self):
-        with patch.dict(sys.modules, {"ddgs": None, "duckduckgo_search": None}), \
-                patch.object(search_mod.requests, "post",
-                             self.post(fail={"html", "lite"})):
+    def test_both_failing_says_what_failed_and_what_to_do(self):
+        with patch.object(search_mod.requests, "post", self.post(fail={"html", "lite"})):
             with self.assertRaises(search_mod.SearchError) as caught:
                 search_mod._duckduckgo("python", 3)
         message = str(caught.exception)
-        self.assertIn("/search brave", message)
-        self.assertIn("html endpoint", message)
-        self.assertIn("lite endpoint", message)
-        self.assertIn("ConnectionError", message, "the user is told what actually failed")
+        for words in ("/search brave", "html endpoint", "lite endpoint", "ConnectionError"):
+            self.assertIn(words, message)
 
     def test_the_provider_surface_reports_the_error_without_raising(self):
-        with patch.dict(sys.modules, {"ddgs": None, "duckduckgo_search": None}), \
-                patch.object(search_mod.requests, "post", self.post(fail={"html", "lite"})):
+        with patch.object(search_mod.requests, "post", self.post(fail={"html", "lite"})):
             out = search_mod.search("python", "duckduckgo")
         self.assertTrue(out.startswith("error: "), out)
+
+
+class CheckPageTest(Fresh):
+    def test_the_check_page_is_said_as_a_pause_and_duckduckgo_is_left_alone(self):
+        with patch.object(search_mod.requests, "post", self.post(html_text=CHECK_PAGE, html_status=202,
+                                                                 lite_text=LITE_PAGE)):
+            with self.assertRaises(search_mod.SearchError) as caught:
+                search_mod._duckduckgo("python", 3)
+            self.assertEqual(self.calls, ["html"], "its lite page is behind the same check: not asked")
+            self.assertIn("pausing searches from this computer", str(caught.exception))
+            self.assertIn("/search ollama", str(caught.exception), "how to get web search that doesn't pause")
+            self.assertNotIn("no results", str(caught.exception).lower(), "never read as an empty search")
+            out = search_mod.search("python again", "duckduckgo")
+        self.assertEqual(self.calls, ["html"], "while it rests, a search doesn't ask it at all")
+        self.assertIn("pausing searches", out)
+        search_mod._ddg_rest_until = time.monotonic() - 1        # the pause is over
+        with patch.object(search_mod.requests, "post", self.post()):
+            self.assertEqual(len(search_mod._duckduckgo("python", 3)), 1)
+
+    def test_the_page_is_known_by_its_words_too(self):
+        with patch.object(search_mod.requests, "post", self.post(html_text=CHECK_PAGE, html_status=200)):
+            with self.assertRaisesRegex(search_mod.SearchError, "pausing searches"):
+                search_mod._duckduckgo("python", 3)
+
+    def test_research_reads_it_as_a_failed_search_with_the_reason(self):
+        with patch.object(search_mod.requests, "post", self.post(html_text=CHECK_PAGE, html_status=202)):
+            with self.assertRaisesRegex(search_mod.SearchError, "pausing searches"):
+                search_mod.results("python", "duckduckgo")
+
+
+class TurnsTest(Fresh):
+    spacing = 0.15
+
+    def test_requests_start_one_spacing_apart_across_threads(self):
+        starts: list[float] = []
+        lock = threading.Lock()
+
+        def _post(url, data=None, headers=None, timeout=None):
+            with lock:
+                starts.append(time.monotonic())
+            return _Response(HTML_PAGE)
+        with patch.object(search_mod.requests, "post", _post):
+            threads = [threading.Thread(target=search_mod._duckduckgo, args=(f"q{i}", 3)) for i in range(4)]
+            for t in threads:
+                t.start()
+            time.sleep(0.05)
+            backlog = search_mod.ddg_backlog()
+            for t in threads:
+                t.join(5)
+        starts.sort()
+        gaps = [b - a for a, b in zip(starts, starts[1:])]
+        self.assertEqual(len(starts), 4)
+        self.assertTrue(all(g >= 0.14 for g in gaps), gaps)
+        self.assertGreater(backlog, 0.2, "the last of four waits about three turns")
+        self.assertEqual(search_mod.ddg_backlog(), 0.0, "none waiting once all have begun")
 
 
 class ToolProfileChoiceTest(unittest.TestCase):
