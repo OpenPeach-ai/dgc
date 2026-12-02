@@ -4862,7 +4862,10 @@
         const saved = Object.keys(state.draftEdit).filter((k) => k.startsWith(`${message.id}\u0000`) && state.draftEdit[k].saving);
         for (const k of saved) delete state.draftEdit[k];
         if (saved.length) announce("Draft saved.");
-        if (message.role === "user") { pinned = true; render(); } else { if (at < 0) noteNew(); update(message.id); }
+        // A message of yours new on screen (what you sent, as the backend kept it, or one sent from another window)
+        // takes the chat to the end. One already shown, sent again as it ended up when its reply ends, doesn't: every
+        // finished reply took the reader to the end of it, a deep research report too (0.52.5, seen live).
+        if (message.role === "user") { if (at < 0) pinned = true; render(); } else { if (at < 0) noteNew(); update(message.id); }
         voiceMode?.check(state.busy);
         return;
       }

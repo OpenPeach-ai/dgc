@@ -1358,7 +1358,9 @@ test("sources only at the end: no chips in a reply, its citation marks out clean
 });
 
 test("a reply finishing leaves the reader where they were reading, not at its end", async (t) => {
-  // A Reel take (1 Dec): when a deep research run finished, the chat jumped to the end of the report as it redrew.
+  // A Reel take (1 Dec), then live in VS Code (3 Dec): when a reply finished, deep research's too, the chat went to its
+  // end. The backend sends the message it answered once more as the reply ends ("as it ended up"), and any message of
+  // yours took the chat to the end, even one already on screen. This sends what the backend sends at the end.
   if (skipOrFail(t)) return;
   const s = await openScreen();
   try {
@@ -1378,7 +1380,10 @@ test("a reply finishing leaves the reader where they were reading, not at its en
       return box.scrollTop;
     });
     await s.send({ type: "research", messageId: M(2), research: { status: "done", check: { checked: 60, supported: 60 } } });
-    await s.send({ type: "turn", state: "done", replyId: M(2) });
+    await s.send({ type: "message", message: { id: M(1), role: "user", text: "Solar prices", research: true } });
+    await s.send({ type: "message", message: { id: M(2), role: "assistant", text: report, finish: "stop", sources: [{ n: 1, title: "A", url: "https://a.example" }],
+                                               research: { status: "done", plan, round: 3, opened: 9, notes: [], budget: { rounds: 3, pages: 15, minutes: 5 } } } });
+    await s.send({ type: "turn", state: "ended", replyId: M(2) });
     await s.frame(); await s.frame();
     const after = await s.page.evaluate(() => { const box = document.getElementById("cd-scroll"); return { top: box.scrollTop, end: box.scrollHeight - box.clientHeight }; });
     assert.ok(Math.abs(after.top - where) < 120, `stays near ${where}, not at its end (${after.top} of ${after.end})`);
