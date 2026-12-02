@@ -1609,11 +1609,11 @@ class BoxedBrowser(BrowserSession):
     def dismiss_dialog(self) -> None:
         """A run that ended with a dialog open: Cancel each one its tabs hold, so no page is left stuck for the user.
 
-        A busy machine can make the browser miss the Cancel's 10 s wait. Forgetting the dialog then left the page
-        blocked while DGC believed it free, and the next command to that page waited 30 s for nothing (seen 26 and
-        30 Nov). So a missed wait gets one more Cancel with a longer wait (when the first one landed late, the browser
-        answers that no dialog is showing: the page is free), and a dialog the browser still doesn't answer for stays
-        known, so a command to that page refuses at once instead of hanging."""
+        A busy machine can make the browser miss the Cancel's 10 s wait. Forgetting the dialog then would leave the page
+        blocked while DGC believed it free, and the next command to that page would wait 30 s for nothing. So a missed
+        wait gets one more Cancel with a longer wait (when the first one landed late, the browser answers that no dialog
+        is showing: the page is free), and a dialog the browser still doesn't answer for stays known, so a command to
+        that page refuses at once instead of hanging."""
         for _ in range(len(self._tabs) + 1):
             dialog = self.dialog
             if dialog is None:

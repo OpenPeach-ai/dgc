@@ -28,9 +28,10 @@ Earlier releases are listed at <https://vibedgc.com/changelog>.
 - **"Check my browser" tries your own Chrome first, every time.** About 1 in 20 such asks opened DGC Browser before
   trying your Chrome. A turn whose message says "my browser" now sends its first DGC Browser open to the browser tool
   once, as a message naming DGC Browser does the other way.
-- **A page's question never stays open after a Pip's run ends.** When the browser was slow to answer the Cancel, DGC
-  forgot the question while the page stayed blocked, and the next step on that page waited 30 seconds for nothing. The
-  Cancel is sent again with a longer wait, and a question still open stays known, so a step there refuses at once.
+- **A page's question is closed for sure when a Pip's run ends.** If the browser was slow to answer the Cancel, DGC
+  forgot the question while it could still be open on the page, so the next step there would wait 30 seconds for
+  nothing. The Cancel is now sent again with a longer wait, and a question still open stays known, so a step there
+  refuses at once.
 - **Deep research says why a page wasn't read, in words.** A page it couldn't read was listed with the fetch's own
   message, which named the page by the address DGC had connected to ("for url: https://52.178.195.79/..."). It now
   says "the site refused it (403)", "it took too long" or "it couldn't be reached". The screen is told pages read from

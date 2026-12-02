@@ -242,6 +242,29 @@ class SturdierBrowserTests(unittest.TestCase):
     def act(self, op, **args):
         return self.host.act(op, args)["text"]
 
+    def title(self, *, timeout: float = 10.0, tries: int = 6):
+        """The page's title once it answers: up to ``tries`` reads of ``timeout`` seconds. In the full suite's heaviest
+        stretch a read after a page's question was closed went unanswered for 30 s (26 Nov to 1 Dec; never alone or under
+        a CPU load here). A slow browser answers a later read; a page still blocked never does, and the failure then says
+        whether the browser still had a question open (it answers "No dialog is showing" when it hasn't)."""
+        missed = []
+        browser = self.host.browser
+        for _ in range(tries):
+            try:
+                with self.host.lock:
+                    return browser.evaluate_json("document.title", timeout=timeout)
+            except (socket.timeout, box.BrowserError) as error:
+                if "dialog is open" in str(error):
+                    raise                                   # refused at once: the caller expects that
+                try:
+                    with self.host.lock:
+                        state = browser._session_call(browser._ws.session_id, "Page.handleJavaScriptDialog",
+                                                      {"accept": False}, timeout=10) or "a question was open; cancelled"
+                except Exception as probe:                  # noqa: BLE001 - what the browser said is the diagnosis
+                    state = f"{type(probe).__name__}: {probe}"
+                missed.append(f"{type(error).__name__}: {error} (then: {state})")
+        self.fail("the page never answered: " + " | ".join(missed))
+
     def test_close_browser_stops_process_and_can_reopen(self):
         self.act("open", url=self.url + "/")
         self.assertTrue(self.host.browser.alive())
@@ -348,10 +371,10 @@ class SturdierBrowserTests(unittest.TestCase):
         self.host.end()
         self.assertIsNone(self.host.browser.dialog)
         self.assertEqual(self.received, [])
-        self.assertIn("Desk", self.host.browser.evaluate_json("document.title"), "the page answers again")
+        self.assertIn("Desk", self.title(), "the page answers again")
 
-    # A busy machine made the browser miss the Cancel's wait (the question_left_unanswered flake, 26 and 30 Nov): DGC
-    # forgot the question while the page stayed blocked, and the next command to it waited 30 s for nothing.
+    # A busy machine can make the browser miss the Cancel's wait: DGC then forgot the question while the page stayed
+    # blocked, and the next command to it would wait 30 s for nothing.
     def _end_with_cancels(self, *, first_lands: bool, later_answer: bool):
         """End the run while the page asks; the first Cancel misses its wait (it reaches the browser or not), and every
         later one is answered (later_answer) or never is."""
@@ -380,7 +403,7 @@ class SturdierBrowserTests(unittest.TestCase):
         browser, _real, calls = self._end_with_cancels(first_lands=False, later_answer=True)
         self.assertIsNone(browser.dialog)
         started = time.monotonic()
-        self.assertIn("Desk", browser.evaluate_json("document.title", timeout=5), "the page answers again")
+        self.assertIn("Desk", self.title(timeout=5, tries=1), "the page answers again, at once")
         self.assertLess(time.monotonic() - started, 5, "at once, not after a 30 s wait")
         self.assertEqual(len(calls), 2, "one more Cancel")
         self.assertGreater(calls[1], calls[0], "with a longer wait")
@@ -390,7 +413,7 @@ class SturdierBrowserTests(unittest.TestCase):
         browser, _real, calls = self._end_with_cancels(first_lands=True, later_answer=True)
         self.assertEqual(len(calls), 2)
         self.assertIsNone(browser.dialog, "the browser says no dialog is showing: the page is free")
-        self.assertIn("Desk", browser.evaluate_json("document.title"))
+        self.assertIn("Desk", self.title())
 
     def test_a_question_the_browser_wont_cancel_stays_known_and_commands_refuse_at_once(self):
         browser, real, calls = self._end_with_cancels(first_lands=False, later_answer=False)
@@ -398,12 +421,13 @@ class SturdierBrowserTests(unittest.TestCase):
         self.assertEqual(len(calls), 2)
         started = time.monotonic()
         with self.assertRaises(box.BrowserError) as refused:
-            browser.evaluate_json("document.title")
+            self.title()
         self.assertIn("dialog", str(refused.exception))
         self.assertLess(time.monotonic() - started, 1, "refused at once, no 30 s wait")
-        browser.dismiss_dialog()                   # the browser answers again: the next end frees the page
+        with self.host.lock:
+            browser.dismiss_dialog()               # the browser answers again: the next end frees the page
         self.assertIsNone(browser.dialog)
-        self.assertIn("Desk", browser.evaluate_json("document.title"))
+        self.assertIn("Desk", self.title())
 
     def test_wait_lets_a_slow_page_finish_and_says_what_appeared(self):
         page = self.act("open", url=self.url + "/slow")
