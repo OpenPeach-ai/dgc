@@ -1804,7 +1804,11 @@
     setInterval(() => { if (ybOffered() && !document.hidden && Date.now() - yb.asked >= YB_POLL_MS) ybRecent(); }, 5000);
     setInterval(() => {
       const busy = yb.runsLive || yb.lanes.some((l) => l.working);
-      if (Date.now() - yb.lanesAsked >= (busy ? YB_LANES_LIVE_MS : YB_LANES_IDLE_MS)) ybLanes();
+      // Slack: the ticks come 2000 ms apart but the time since the last ask reads 2000, 1999, 4000, 2000, 1999... (the
+      // timer and Date.now() round differently; measured 3 Dec), so against the whole period every second or third tick
+      // asked nothing and "every couple of seconds" became four (2 in 10 s once, on a loaded machine). While a run is
+      // live it asks on every tick; idle, about every five seconds as before.
+      if (Date.now() - yb.lanesAsked >= (busy ? YB_LANES_LIVE_MS / 2 : YB_LANES_IDLE_MS - 250)) ybLanes();
     }, YB_LANES_LIVE_MS);
     window.addEventListener("focus", () => { if (ybOffered() && Date.now() - yb.asked >= 3000) ybRecent(); if (Date.now() - yb.lanesAsked >= 3000) ybLanes(); });
   }

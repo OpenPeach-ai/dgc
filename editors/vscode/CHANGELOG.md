@@ -19,6 +19,8 @@
 - **DGC Browser's answer to what you did stays on screen.** An address DGC refuses ("This Pip uses only the sites you
   allowed it") was cleared by the next picture of the tab, a third of a second later in a Pip's tab and at once in your
   own, so it was barely seen. It now stays until your next action or its ×.
+- **The dock sees a Pip's new DGC Browser tab within two seconds while a run is live**, as it says: every second or
+  third look was skipped (a timer rounding), so it could take four.
 - **The model picker answers at once** when you switch to a model for the first time (see the CLI changelog). This
   extension needs CLI 0.52.5 or newer.
 
