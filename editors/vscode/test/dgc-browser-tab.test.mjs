@@ -166,6 +166,11 @@ test("the page: a click lands where it was made, typing and keys reach the tab, 
     await x.page.fill(".yb-url", "https://elsewhere.org/");
     await x.page.keyboard.press("Enter");
     await x.page.waitForFunction(() => /only the sites you allowed/.test(document.querySelector(".yb-note").textContent));
+    // It stays: the pictures that come every 330 ms leave DGC's answer to what you did (0.52.5: they wiped it at once, so
+    // under load this wait missed it, and a person barely saw it).
+    await x.page.waitForTimeout(1200);
+    assert.match(await x.page.evaluate(() => document.querySelector(".yb-note").textContent), /only the sites you allowed/);
+    assert.equal(await x.page.evaluate(() => document.querySelector(".yb-note").checkVisibility()), true, "still shown after three pictures");
     // Show it in the window, and another Pip's tab opens its own editor tab.
     await x.page.click(".yb-window");
     await x.page.waitForFunction(() => window.__sent.some((r) => r.type === "open_dgc_browser"));

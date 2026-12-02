@@ -115,6 +115,7 @@ async function openOwn(theme = "dark", { width = 900, height = 600, api = 107, r
         if (r.seq < B.seq + 1) { B.seq += 1; return setTimeout(() => reply(m, { ok: true, ...state(), seq: B.seq, image: picture(), width: B.size[0], height: B.size[1] }), 30); }
         return setTimeout(() => reply(m, { ok: true, ...state(), seq: B.seq, width: B.size[0], height: B.size[1] }), 200);
       }
+      if (r.op === "go" && /^chrome:/.test(r.url)) return reply(m, { ok: false, error: "DGC Browser doesn't open chrome:// pages.", ...state() });
       if (r.op === "size") B.size = [r.width, r.height];
       if (r.op === "new_tab") { B.tabs.push({ id: "T" + (B.tabs.length + 9), title: "New Tab", url: "chrome://newtab/" }); B.current = B.tabs.at(-1).id; }
       if (r.op === "tab") B.current = r.tab;
@@ -246,6 +247,26 @@ test("your own tab: frames numbered by DGC never take an input's place: every ke
     await x.page.waitForFunction(() => window.__sent.filter((r) => r.op === "input").flatMap((r) => r.events).filter((e) => e.t === "key").length === 20, null, { timeout: 3000 });
     assert.equal((await x.events()).filter((e) => e.t === "key").map((e) => e.text).join(""), "abcdefghijklmnopqrst");
     assert.doesNotMatch(await x.page.evaluate(() => document.querySelector(".yb-note").textContent), /didn’t answer/);
+  } finally { await x.close(); }
+});
+
+test("your own tab: DGC's answer to what you did stays while pictures stream, and goes with your next action", async (t) => {
+  // 0.52.5: every streamed picture (up to thirty a second) cleared the note, so a refused address was never seen.
+  if (skipOrFail(t)) return;
+  const x = await openOwn("dark");
+  try {
+    await x.shown();
+    await x.page.fill(".yb-url", "chrome://settings");
+    await x.page.keyboard.press("Enter");
+    await x.page.waitForFunction(() => /chrome:\/\/ pages/.test(document.querySelector(".yb-note").textContent), null, { timeout: 5000 });
+    const frames = (await x.sent("frame")).length;
+    await x.page.waitForTimeout(1200);
+    assert.ok((await x.sent("frame")).length > frames + 3, "pictures kept coming");
+    assert.match(await x.page.evaluate(() => document.querySelector(".yb-note").textContent), /chrome:\/\/ pages/);
+    assert.equal(await x.page.evaluate(() => document.querySelector(".yb-note").checkVisibility()), true, "still shown");
+    await x.page.fill(".yb-url", "weather in pune");
+    await x.page.keyboard.press("Enter");
+    await x.page.waitForFunction(() => !document.querySelector(".yb-note").checkVisibility(), null, { timeout: 5000 });
   } finally { await x.close(); }
 });
 

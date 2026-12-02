@@ -16,6 +16,9 @@
 - **A produced file's chip has its mark on its name's line in every font.** The mark sat up to 0.8 px off the name's
   letters in some fonts (Arial-like ones among them); it now sits on the name's baseline, as a file link's mark does. A
   chip whose mark can't be drawn keeps its height.
+- **DGC Browser's answer to what you did stays on screen.** An address DGC refuses ("This Pip uses only the sites you
+  allowed it") was cleared by the next picture of the tab, a third of a second later in a Pip's tab and at once in your
+  own, so it was barely seen. It now stays until your next action or its ×.
 - **The model picker answers at once** when you switch to a model for the first time (see the CLI changelog). This
   extension needs CLI 0.52.5 or newer.
 

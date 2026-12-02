@@ -36,7 +36,7 @@ import { ScreenChannel, clipboardThrough, askScreenSize, showScreen, fitScreenTo
 
 const vscode = acquireVsCodeApi();
 const API = 107, POLL_MS = 330;
-const S = { pip: null, own: false, generation: 0, connected: false, api: 0, frame: null, lanes: [], tabs: [], current: '', note: '', typing: false, busy: false, seq: 0, pending: new Map(), shown: 0, frameSeq: 0, last: 0 };
+const S = { pip: null, own: false, generation: 0, connected: false, api: 0, frame: null, lanes: [], tabs: [], current: '', note: '', yours: false, typing: false, busy: false, seq: 0, pending: new Map(), shown: 0, frameSeq: 0, last: 0 };
 // Your own screen: whether DGC streams it here (`screen`), or said it shows pictures instead (`pictures`); `live` while
 // it shows; `tries` after it closed by itself (it opens again, a few times).
 Object.assign(S, { screen: false, pictures: false, live: false, tries: 0 });
@@ -224,7 +224,7 @@ function paintOwn() {
 function liftIcons() {
   app.classList.toggle('yb-dark', DgcSiteIcon.lift(tabs.querySelectorAll('img.yb-fav'), 'yb-fav-lift'));
 }
-function tookOwn(said) {
+function tookOwn(said, yours = false) {
   if (!said || typeof said !== 'object') return;
   if (Array.isArray(said.tabs)) S.tabs = said.tabs.filter((t) => t && typeof t.id === 'string').slice(0, 50).map((t) => ({ id: t.id, title: String(t.title || ''), url: String(t.url || ''), current: t.current === true,
     icon: DgcSiteIcon.ok(t.icon) }));
@@ -237,7 +237,9 @@ function tookOwn(said) {
   }
   // (DGC's own frame number: never the page's request counter, S.seq, whose ids must stay unique.)
   if (Number.isSafeInteger(said.seq) && said.seq >= 0) S.last = said.seq;
-  S.note = said.ok === false ? String(said.error || 'DGC Browser didn’t answer.') : '';
+  // (As took(): a picture never clears DGC's answer to something you did; your next action does.)
+  if (said.ok === false) { S.note = String(said.error || 'DGC Browser didn’t answer.'); S.yours = yours; }
+  else if (!S.yours) S.note = '';
   if (said.closed) S.frame = null;
   paint();
 }
@@ -249,7 +251,7 @@ async function streamOwn() {
   try {
     while (ready() && S.own && !document.hidden) {
       try { tookOwn(await ask('use_dgc_browser_view', { op: 'frame', seq: S.last })); }
-      catch (error) { S.note = String(error?.message || 'No picture yet.'); paint(); await new Promise((r) => setTimeout(r, 600)); }
+      catch (error) { S.note = String(error?.message || 'No picture yet.'); S.yours = false; paint(); await new Promise((r) => setTimeout(r, 600)); }
     }
   } finally { streaming = false; }
 }
@@ -270,8 +272,9 @@ async function sendInput() {
   try {
     while (queue.length) {
       const events = queue.splice(0, 20);
-      try { tookOwn(await ask('use_dgc_browser_view', { op: 'input', events })); }
-      catch (error) { S.note = String(error?.message || 'That didn’t reach your tab.'); paint(); }
+      if (S.yours) { S.yours = false; S.note = ''; }
+      try { tookOwn(await ask('use_dgc_browser_view', { op: 'input', events }), true); }
+      catch (error) { S.note = String(error?.message || 'That didn’t reach your tab.'); S.yours = true; paint(); }
     }
   } finally { sending = false; }
 }
@@ -288,8 +291,9 @@ async function copyOut() {
 }
 async function actOwn(op, fields = {}) {
   if (!ready()) return;
-  try { tookOwn(await ask('use_dgc_browser_view', { op, ...fields })); }
-  catch (error) { S.note = String(error?.message || 'DGC Browser didn’t answer.'); paint(); }
+  if (S.yours) { S.yours = false; S.note = ''; }
+  try { tookOwn(await ask('use_dgc_browser_view', { op, ...fields }), true); }
+  catch (error) { S.note = String(error?.message || 'DGC Browser didn’t answer.'); S.yours = true; paint(); }
 }
 const mods = (e) => (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.metaKey ? 4 : 0) | (e.shiftKey ? 8 : 0);
 /** Where a pointer is on your page, in the page's own pixels. */
@@ -368,16 +372,19 @@ async function poll() {
   if (!ready() || document.hidden || S.busy) return;
   S.busy = true;
   try { took(await ask('use_dgc_browser_view', { op: 'frame' })); }
-  catch (error) { S.note = String(error?.message || 'No picture yet.'); paint(); }
+  catch (error) { S.note = String(error?.message || 'No picture yet.'); S.yours = false; paint(); }
   finally { S.busy = false; }
 }
-function took(said) {
+// A picture clears what was said about pictures and the connection, never DGC's answer to something you did (an address
+// off the Pip's sites): that stays until you act again or put it away with its x. Cleared by every picture, a refused
+// address was gone within a third of a second (3 Dec, 0.52.5).
+function took(said, yours = false) {
   if (said?.ok && typeof said.image === 'string' && said.image.startsWith('data:image/')) {
     S.frame = { image: said.image, url: String(said.url || ''), title: String(said.title || ''), width: Number(said.width) || 0, height: Number(said.height) || 0 };
-    S.note = '';
+    if (!S.yours) S.note = '';
     if (Array.isArray(said.lanes)) S.lanes = said.lanes.filter((l) => l && typeof l.pip_id === 'string').slice(0, 20);
   } else if (said && said.ok === false) {
-    S.note = String(said.error || 'No picture yet.');
+    S.note = String(said.error || 'No picture yet.'); S.yours = yours;
     if (said.closed) S.frame = null;
   }
   paint();
@@ -392,8 +399,9 @@ function start() {
 async function act(op, fields = {}) {
   if (S.own) { void actOwn(op, fields); return; }
   if (!ready()) return;
-  try { took(await ask('use_dgc_browser_view', { op, ...fields })); }
-  catch (error) { S.note = String(error?.message || 'That didn’t reach the tab.'); paint(); }
+  if (S.yours) { S.yours = false; S.note = ''; }      // what was said about your last action goes with your next one
+  try { took(await ask('use_dgc_browser_view', { op, ...fields }), true); }
+  catch (error) { S.note = String(error?.message || 'That didn’t reach the tab.'); S.yours = true; paint(); }
 }
 frame.addEventListener('click', (e) => {
   if (S.own) return;                                   // (your own tab: mousedown and mouseup, as they happen)
