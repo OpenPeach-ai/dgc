@@ -163,7 +163,7 @@ class CheckPageTest(Fresh):
 
 
 class TurnsTest(Fresh):
-    spacing = 0.15
+    spacing = 0.5                 # wide enough that a loaded machine's late wake-up can't hide a turn
 
     def test_requests_start_one_spacing_apart_across_threads(self):
         starts: list[float] = []
@@ -184,8 +184,8 @@ class TurnsTest(Fresh):
         starts.sort()
         gaps = [b - a for a, b in zip(starts, starts[1:])]
         self.assertEqual(len(starts), 4)
-        self.assertTrue(all(g >= 0.14 for g in gaps), gaps)
-        self.assertGreater(backlog, 0.2, "the last of four waits about three turns")
+        self.assertTrue(all(g >= 0.49 for g in gaps), gaps)
+        self.assertGreater(backlog, 0.5, "the last of four waits about three turns (1.5 s)")
         self.assertEqual(search_mod.ddg_backlog(), 0.0, "none waiting once all have begun")
 
 

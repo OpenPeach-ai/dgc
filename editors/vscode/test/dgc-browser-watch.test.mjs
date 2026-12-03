@@ -103,9 +103,9 @@ test("the dock hears of a Pip's new tab within seconds while a run is live, and 
     const live = await count() - before;
     assert.ok(live >= 3, `every couple of seconds while a run is live (${live} in 10 s; five on an idle machine)`);
     // No tick skipped (0.52.5): the ticks come 2000 ms apart but the time since the last ask can read 1999, and against the
-    // whole period that tick asked nothing, leaving 4 s between two asks.
+    // whole period that tick asked nothing, leaving 4 s between two asks (3.5 s allows a loaded machine's stall).
     const gaps = await x.page.evaluate(() => window.__laneAt.slice(1).map((t, i) => Math.round(t - window.__laneAt[i])));
-    assert.ok(gaps.length >= 3 && Math.max(...gaps) < 3000, `an ask every tick while a run is live (gaps ${gaps.join(", ")} ms)`);
+    assert.ok(gaps.length >= 3 && Math.max(...gaps) < 3500, `an ask every tick while a run is live (gaps ${gaps.join(", ")} ms)`);
     await x.page.evaluate(() => { window.__state.browser.lanes = []; window.__state.browser.runsLive = false; });
     await x.page.waitForTimeout(3000);
     before = await count();

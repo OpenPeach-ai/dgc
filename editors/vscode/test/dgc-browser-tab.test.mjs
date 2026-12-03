@@ -168,7 +168,9 @@ test("the page: a click lands where it was made, typing and keys reach the tab, 
     await x.page.waitForFunction(() => /only the sites you allowed/.test(document.querySelector(".yb-note").textContent));
     // It stays: the pictures that come every 330 ms leave DGC's answer to what you did (0.52.5: they wiped it at once, so
     // under load this wait missed it, and a person barely saw it).
-    await x.page.waitForTimeout(1200);
+    const asked = (await x.sent("frame")).length;
+    await x.page.waitForFunction((n) => window.__sent.filter((r) => r.op === "frame").length >= n + 3, asked, { timeout: 15000 });
+    await x.page.waitForTimeout(100);                 // (the third picture's answer has come)
     assert.match(await x.page.evaluate(() => document.querySelector(".yb-note").textContent), /only the sites you allowed/);
     assert.equal(await x.page.evaluate(() => document.querySelector(".yb-note").checkVisibility()), true, "still shown after three pictures");
     // Show it in the window, and another Pip's tab opens its own editor tab.

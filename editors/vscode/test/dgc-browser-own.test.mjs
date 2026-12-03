@@ -260,8 +260,8 @@ test("your own tab: DGC's answer to what you did stays while pictures stream, an
     await x.page.keyboard.press("Enter");
     await x.page.waitForFunction(() => /chrome:\/\/ pages/.test(document.querySelector(".yb-note").textContent), null, { timeout: 5000 });
     const frames = (await x.sent("frame")).length;
-    await x.page.waitForTimeout(1200);
-    assert.ok((await x.sent("frame")).length > frames + 3, "pictures kept coming");
+    await x.page.waitForFunction((n) => window.__sent.filter((r) => r.op === "frame").length > n + 4, frames, { timeout: 15000 });
+    await x.page.waitForTimeout(100);                 // (the last picture's answer has come)
     assert.match(await x.page.evaluate(() => document.querySelector(".yb-note").textContent), /chrome:\/\/ pages/);
     assert.equal(await x.page.evaluate(() => document.querySelector(".yb-note").checkVisibility()), true, "still shown");
     await x.page.fill(".yb-url", "weather in pune");

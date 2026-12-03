@@ -291,7 +291,9 @@ class Loop(Stand):
         self.world["answers"]["search"] = lambda user: {"enough": False, "searches": [] if notes_in(user) else
                                                         ["home loan rates", "home loan fees", "home loan tenure",
                                                          "home loan tax"]}
-        for name, value in (("SEARCH_SECONDS", 10), ("SEARCH_GRACE", 0.3), ("SEARCH_WORKERS", 4)):
+        # Turns 0.5 s apart, the 4th at 1.5 s; a grace of 1 s once one has answered (before 0.52.5 it ran from the first
+        # answer, so the 4th was cut at ~1 s), wide enough for a loaded machine's late wake-up.
+        for name, value in (("SEARCH_SECONDS", 10), ("SEARCH_GRACE", 1.0), ("SEARCH_WORKERS", 4)):
             self.addCleanup(setattr, research, name, getattr(research, name))
             setattr(research, name, value)
         state = {"depth": "standard"}

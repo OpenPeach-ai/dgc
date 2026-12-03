@@ -187,7 +187,11 @@ class LiveControlTests(unittest.TestCase):
             self.backend.dispatch({"type": "set_model", "route": "native", "model": "vision-model", "scope": "session",
                                     "request_id": "model"})
         self.assertIn("model_changed", before_lookup, "answered before the lookup started")
-        self.assertEqual(contexts, ["model"], "the window follows, tied to the same request")
+        # The window follows, tied to the same request. The switch also re-sends the new model's capabilities from a
+        # thread of its own (_publish_model_capabilities), which may add an untied window a moment later: whether it
+        # has by now is a race (preflight-8, 3 Dec: ['model', None]), so only the first is this request's.
+        self.assertEqual(contexts[:1], ["model"], "the window follows, tied to the same request")
+        self.assertTrue(all(c is None for c in contexts[1:]), f"any later window is the untied refresh: {contexts}")
         self.assertIn('"vision-model"', Path(self.agent.session_file).read_text(), "the chat's new model is saved")
 
     def test_set_think_applies_while_a_turn_runs_and_announces_the_switch(self):
