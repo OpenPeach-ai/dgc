@@ -78,7 +78,16 @@ for (const theme of ["dark", "light"]) for (const width of [300, 700]) {
     try {
       await x.p.evaluate(() => (window.__pipsRoot || document).querySelector('[data-tab="job"]').click());
       await x.p.waitForSelector("#archive-pip"); await x.p.evaluate(() => (window.__pipsRoot || document).querySelector("#archive-pip").click());
-      await x.p.waitForSelector("#review-root .dialog #review-confirm"); await x.p.waitForTimeout(300);
+      await x.p.waitForSelector("#review-root .dialog #review-confirm");
+      // The dialog scales in (motion on): measured before its entrance ends, the 152 px button read 151 (preflight-9,
+      // 3 Dec, on a loaded machine; a fixed 300 ms wait). Every finite animation, the Pips view's shadow root's too, first.
+      await x.p.evaluate(async () => {
+        const host = document.querySelector("#pips-host");
+        const running = [...document.getAnimations(), ...(host?.shadowRoot?.getAnimations?.() || [])]
+          .filter((a) => a.effect?.getComputedTiming?.().endTime !== Infinity);
+        await Promise.all(running.map((a) => a.finished.catch(() => {})));
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      });
       const list = await actions(x.p, "#review-root .dialog .actions button", "#pips-host");
       assert.deepEqual(list.map((b) => [b.word, b.width === 104 ? 104 : wideOrGrown(b) ? "wide" : b.width]), [["Cancel", 104], ["Reject them and archive", "wide"]]);
       whole(list, "Archive");
