@@ -1,0 +1,6 @@
+"""ChatDGC: DGC's own chat, with an engine of its own (reported 2026-10-09).
+
+It shares only the lowest layer with Work and Pips: the connection to the user's models (llm.LLMClient), the usage
+ledger and, in later phases, web search and document reading. Its prompt, answer formatting, reply limits and
+store are its own, so the coding chat and ChatDGC can change independently.
+"""

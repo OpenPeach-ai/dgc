@@ -1,0 +1,37 @@
+/* The small menu a session's "..." and the dock open, with a session's twelve palettes (media/shared/blob.js).
+   The marks themselves are the maintainer's own sheets, as written: Mote for a ChatDGC chat (mote.css), Voxel
+   for a Work session (voxel.css) and Folio for a widget (folio.css), drawn by media/shared/marks.js. One mark moves at a time,
+   the one whose session is at work (or whose own tab you are in); every other is paused at rest, and under reduced
+   motion the maintainer's sheets stop them all. */
+/* Forced colours: the user's palette wins, but a mark is a picture of its session, so it keeps its own. */
+@media (forced-colors: active) { [data-mark], [data-mark] * { forced-color-adjust: none; } }
+/* A mark is never squeezed by a line's height. */
+[data-mark] { line-height: 0; }
+
+/* The small menu the dock and a row's "..." open (blob.js popup): the shared menu's look and rows, placed
+   by the page beside what opened it. */
+.dgc-pop { position: fixed; z-index: 60; box-sizing: border-box; min-width: min(176px, calc(100vw - 12px)); max-width: min(248px, calc(100vw - 12px)); max-height: calc(100vh - 12px); overflow-y: auto;
+  transform-origin: var(--pop-x, 50%) var(--pop-y, 100%); animation: dgc-pop-in var(--dur-menu) var(--ease-out); }
+@keyframes dgc-pop-in { from { opacity: 0; transform: translateY(4px) scale(.98); } }
+/* The narrowest side bar (under 220 px a menu is at most about 160 px wide): in the ⋯ menus of the Work, Chat and
+   Library tabs, whose rows are commands, a row's words go onto a second line whole, where they ended in "…" ("Open
+   the full …", "Page preview…"; 15 Nov). A menu of names (folders, makers) keeps one line and its "…". */
+@media (max-width: 219px) {
+  .dgc-pop:is([aria-label="Library"], [aria-label="Work"], [aria-label="Chat"]) .dgc-menu-row { padding-top: 5px; padding-bottom: 5px; }
+  .dgc-pop:is([aria-label="Library"], [aria-label="Work"], [aria-label="Chat"]) .dgc-menu-row .dgc-menu-label { white-space: normal; overflow: visible; text-overflow: clip; }
+}
+.dgc-pop .dgc-menu-row.is-danger { color: var(--del-text); }
+.dgc-pop .dgc-menu-row .dgc-pop-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; color: var(--muted); }
+.dgc-pop .dgc-menu-row:hover .dgc-pop-icon { color: var(--text); }
+.dgc-pop .dgc-pop-icon > svg { width: 15px; height: 15px; }
+/* The twelve palettes: still marks, six to a line. The one it wears has a ring of the text colour. */
+.dgc-swatches { display: grid; grid-template-columns: repeat(6, 26px); justify-content: space-between; gap: 2px; padding: 2px 6px 4px; }
+.dgc-swatch { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; margin: 0; padding: 0;
+  border: 0; border-radius: 34%; background: transparent; cursor: pointer; }
+.dgc-swatch [data-mark] { --size: 20px; transition: scale var(--dur-hover) var(--ease-out); }
+.dgc-swatch:hover [data-mark] { scale: 1.1; }
+.dgc-swatch[aria-checked="true"] { box-shadow: inset 0 0 0 1.5px var(--text-strong); }
+.dgc-swatch:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .dgc-pop { animation: none; } .dgc-swatch [data-mark] { transition: none; } }
+/* The narrowest side bar: the twelve colours take as many to a line as fit the menu (six do not, at 170 px). */
+@media (max-width: 200px) { .dgc-swatches { grid-template-columns: repeat(auto-fill, 26px); } }

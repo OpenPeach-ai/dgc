@@ -1,0 +1,1017 @@
+/* ChatDGC's screen. It loads main.css for DGC's tokens and its Markdown, code and link styles (.text,
+   pre.code, .md-link, .md-table, hljs); everything laid out here is cd- prefixed, so no rule of the
+   coding chat's reaches it and none of these reaches that one. */
+body { --bg: var(--vscode-editor-background, var(--fallback-bg)); --cd-col: 760px;
+  display: flex; flex-direction: column; height: 100%; background: var(--bg); }
+
+/* The header is Work's (#phead in main.css), measure for measure: its height, padding and no rule below, its
+   wordmark (shared there, so the bubble's slashes move by Work's rules at Work's 14px), the title's type and the
+   small faint header buttons. Only the mark differs: the chat bubble with the slashes inside. */
+.cd-head { flex: none; display: flex; align-items: center; gap: var(--sp-2); min-height: 42px;
+  padding: var(--sp-2) var(--sp-3); border-bottom: 0; background: var(--bg); }
+.cd-title { flex: 1 1 auto; min-width: 0; margin: 0; padding: var(--sp-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text); font: var(--w-med) var(--t-sm)/1.2 var(--sans); }
+/* The logo, then the chat's name, as an editor tab sets its icon and its title: 6px between them (VS Code's own
+   `.monaco-icon-label::before { padding-right: 6px }`). No mark of the chat stands between them (its tab wears it).
+   (A chat in a project has its project's name there first.) */
+.cd-head .cd-crumb[hidden] + .cd-title { margin-left: calc(6px - var(--sp-2) - var(--sp-1)); }
+.cd-head .cd-icon { width: var(--control-sm); height: var(--control-sm); margin-left: var(--sp-1); color: var(--faint); }
+.cd-head .cd-icon:hover { background: var(--surface2); color: var(--text); }
+.cd-head .cd-icon:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+.cd-badge { flex: none; padding: 2px var(--sp-2); border: 1px solid var(--border-strong); border-radius: var(--r-full);
+  color: var(--muted); font: var(--w-med) var(--t-xs)/1.3 var(--sans); }
+.cd-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--control); height: var(--control);
+  padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted); cursor: pointer; }
+.cd-icon:hover { background: var(--surface2); color: var(--text); }
+/* The header's "Widgets N" (main.css draws it as Work's Pips button): there while the chat has widgets, lit while its
+   list is open; in a narrow editor, the mark and the count. */
+.cd-head .cd-head-btn[hidden] { display: none; }
+.cd-head .cd-head-btn .codicon { font-size: 14px; margin-right: 1px; }
+.cd-head .cd-head-btn[aria-expanded="true"] { background: var(--surface2); color: var(--text); }
+.cd-head-btn-count { font-variant-numeric: tabular-nums; }
+/* Continue in Work: there once the chat has a folder and something to carry; while its brief is written, a spinner and
+   what it's doing, still legible though it can't be pressed. */
+.cd-head .cd-work:disabled { cursor: default; opacity: .6; }
+.cd-head .cd-work[aria-busy="true"] { opacity: 1; color: var(--text); cursor: progress; }
+.cd-head .cd-work:disabled:hover { background: transparent; }
+@media (max-width: 560px) {
+  .cd-head-btn-label { display: none; }
+  /* Narrow, it is "→ Work"; while its brief is written, the spinner alone (the chat says what it's doing). */
+  .cd-head .cd-work .cd-head-btn-label { display: inline; }
+  .cd-head .cd-work .cd-work-more, .cd-head .cd-work[aria-busy="true"] .cd-head-btn-label { display: none; }
+}
+
+/* Widgets in this chat: a panel under the button. Each row: the widget's mark, its name, when it was made and the prompt
+   that asked; Open (lit on the row under the pointer), Show it in the chat, Delete (asked in the row). */
+.cd-wpanel { position: fixed; z-index: 50; max-height: min(70vh, 520px); display: flex; flex-direction: column; overflow: hidden;
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r-lg); }
+
+.cd-wpanel:focus { outline: none; }
+.cd-whead { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); padding: 10px 12px 8px;
+  border-bottom: 1px solid var(--border); }
+.cd-wtitle { margin: 0; color: var(--text-strong); font: var(--w-semi) var(--t-sm)/1.3 var(--sans); }
+.cd-wcount, .cd-wempty { color: var(--muted); font: var(--w-reg) var(--t-xs)/1.3 var(--sans); }
+.cd-wempty { padding: var(--sp-2); }
+.cd-wlist { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0; padding: 4px; list-style: none; }
+.cd-wrow { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--r-md); }
+.cd-wrow:hover, .cd-wrow:focus-within { background: color-mix(in srgb, var(--text) 5%, transparent); }
+/* A widget's Folio (media/shared/folio.css, the maintainer's own), 24 px in a list as its sheet sets it. */
+.cd-wbadge { flex: none; display: grid; place-items: center; width: 28px; height: 28px; line-height: 0; color: var(--muted); font-size: 14px; }
+.cd-wbadge [data-mark] { --size: 24px; }
+.cd-wrow[data-removed] .cd-wbadge { opacity: .4; }
+.cd-wwords { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.cd-wname, .cd-wmeta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-wname { color: var(--text); font: var(--w-med) var(--t-sm)/1.35 var(--sans); }
+.cd-wmeta { color: var(--muted); font: var(--w-reg) var(--t-xs)/1.4 var(--sans); }
+.cd-wrow[data-removed] .cd-wname { color: var(--faint); text-decoration: line-through; }
+.cd-wacts { flex: none; display: flex; align-items: center; gap: 2px; }
+.cd-wbtn { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--r-md);
+  background: transparent; color: var(--text); font: var(--w-med) var(--t-xs)/1 var(--sans); cursor: pointer; white-space: nowrap; }
+.cd-wbtn:hover { background: var(--surface2); }
+.cd-wrow:hover .cd-wopen, .cd-wopen:focus-visible { border-color: var(--solid); background: var(--solid); color: var(--on-solid); }
+.cd-wicon { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--r-sm);
+  background: transparent; color: var(--muted); cursor: pointer; }
+.cd-wicon:hover { background: var(--surface2); color: var(--text); }
+.cd-wdel:hover { color: var(--del-text); }
+.cd-wbtn:focus-visible, .cd-wicon:focus-visible, .cd-wlink:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 1px; }
+.cd-wconfirm { margin-right: 4px; color: var(--text); font: var(--w-reg) var(--t-xs)/1.3 var(--sans); white-space: nowrap; }
+.cd-wdanger { border-color: var(--del); color: var(--del-text); }
+.cd-wfoot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px var(--sp-2);
+  padding: 8px 12px; border-top: 1px solid var(--border); color: var(--muted); font: var(--w-reg) var(--t-xs)/1.4 var(--sans); }
+.cd-wlink { padding: 0; border: 0; background: none; color: var(--link); font: inherit; cursor: pointer; }
+.cd-wlink:hover { text-decoration: underline; }
+/* A card gone to (a widget's from the list, a prompt's from the rail): outlined for a moment. */
+.cd-flash { animation: cd-flash 1.4s ease-out 1; }
+@keyframes cd-flash { 0%, 35% { outline: 2px solid var(--accent); outline-offset: 2px; } 100% { outline: 2px solid transparent; outline-offset: 6px; } }
+@media (prefers-reduced-motion: reduce) { .cd-flash { animation: none; outline: 2px solid var(--accent); outline-offset: 2px; } }
+@media (forced-colors: active) { .cd-wpanel { border-color: CanvasText; } .cd-wbadge { forced-color-adjust: none; } }
+
+.cd-column { width: 100%; max-width: var(--cd-col); margin: 0 auto; padding: 0 var(--sp-4); }
+.cd-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-block: var(--sp-5); }
+.cd-log { display: flex; flex-direction: column; gap: var(--sp-4); }
+.cd-earlier { display: block; margin: 0 auto var(--sp-4); padding: var(--sp-1) var(--sp-3); border: 1px solid var(--border-strong);
+  border-radius: var(--btn-r, 6px); background: transparent; color: var(--text); font: var(--w-med) var(--t-sm)/1.4 var(--sans); cursor: pointer; }
+.cd-earlier:hover { background: var(--surface2); }
+
+/* A new chat: the question and the box sit together near the middle, the way a chat app opens. */
+.cd-empty { text-align: center; }
+.cd-empty h2 { margin: 0; color: var(--text-strong); font: var(--w-semi) 24px/1.3 var(--sans); text-wrap: balance; }
+/* The welcome: ChatDGC's mark (its bubble, then its three slashes drawn in one by one, as the chat's own thinking
+   mark does), above a line for the time of day. */
+.cd-welcome { display: grid; justify-items: center; gap: var(--sp-3); }
+.cd-welcome-mark { width: 44px; height: 44px; }
+.cd-welcome-bubble { fill: none; stroke: var(--accent-text, var(--accent)); stroke-width: 1.4; stroke-linejoin: round; }
+.cd-welcome-slash { fill: var(--accent-text, var(--accent)); opacity: 0; animation: cd-slash-in .42s ease-out forwards; }
+.cd-welcome-slash.s2 { animation-delay: .14s; }
+.cd-welcome-slash.s3 { animation-delay: .28s; }
+@keyframes cd-slash-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .cd-welcome-slash { opacity: 1; animation: none; } }
+body.cd-blank .cd-scroll { display: flex; flex-direction: column; justify-content: flex-end; flex: 1 1 0; padding-bottom: var(--sp-6); }
+/* The box takes what it needs first and the welcome what is left, the spare room shared out, so the pair sits near the
+   middle and a long pasted prompt (the box grows to 40vh, then scrolls inside) shrinks the welcome's half, never pushes
+   the box's own row off the window (17 Nov). */
+body.cd-blank .cd-foot { flex: 1 0 auto; }
+body.cd-blank .cd-fine { display: none; }
+
+.cd-msg { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.cd-user { align-items: flex-end; gap: 2px; }
+.cd-bubble { max-width: min(85%, 640px); padding: var(--sp-2) var(--sp-4); border-radius: var(--r-bubble, 10px);
+  background: var(--bubble); color: var(--text);
+  font: var(--w-reg) var(--t-chat)/1.6 var(--sans); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A link you sent: a link with its site's favicon (media/mentions.js, "links"), in the quiet colour a sent mark has
+   in this bubble and in Work's, never the accent. */
+.cd-bubble .prompt-link { color: var(--mark-sent); }
+.cd-assistant .cd-body { font-size: calc(var(--t-chat) + 1px); }
+/* What it's doing while it works, as Work's status row says it: DGC's slashes lighting in turn, then the words (the
+   slashes' rules are main.css's .thinking ones, which name .cd-wave too). The words hold still: no pulse. */
+.cd-wave { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; vertical-align: middle; }
+.cd-working { display: flex; color: var(--muted); font: var(--w-reg) var(--t-sm)/1.5 var(--sans); }
+/* The reply drawn the moment you press Enter: waiting for the model, with its clock (one line, its numbers steady). */
+.cd-waiting { white-space: nowrap; min-width: 0; overflow: hidden; }
+.cd-waiting .verb { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cd-wait-meta { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--faint);
+  font-variant-numeric: tabular-nums; }
+/* Your message before the backend has it: as sent, a little quieter, with "Sending…" under it. */
+.cd-msg.cd-sending .cd-bubble { opacity: .85; }
+.cd-sending-note { margin: 2px 0 0; text-align: right; color: var(--faint); font: var(--w-reg) var(--t-xs)/1.4 var(--sans); }
+/* A send refused before the reply started: what happened, and Retry. */
+.cd-send-failed { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); color: var(--muted);
+  font: var(--w-reg) var(--t-sm)/1.5 var(--sans); }
+.cd-send-failed .cd-retry { border: 1px solid var(--border); border-radius: var(--r-sm, 4px); background: transparent;
+  color: var(--text); padding: 2px 10px; font: inherit; cursor: pointer; }
+.cd-send-failed .cd-retry:hover { background: var(--hover, rgba(127,127,127,.12)); }
+.cd-send-failed .cd-retry:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 2px; }
+
+.cd-thinking { border-left: 2px solid var(--border-strong); padding-left: var(--sp-3); }
+.cd-thinking-label { cursor: pointer; color: var(--muted); font: var(--w-med) var(--t-sm)/1.5 var(--sans); }
+.cd-thinking-label:hover, .cd-thinking-label:hover .verb { color: var(--text); }
+/* Its own scroller. No overscroll containment: at its end the wheel goes on to the chat rather than being held.
+   Its lines are whole pixels (19px, not 1.55 = 18.6px): with fractional lines its end could fall between two pixels,
+   the follow (scrollTop, a whole pixel) left it a fraction short, and the wheel at its end took that and stopped. */
+.cd-thought { margin-top: var(--sp-1); max-height: 320px; overflow-y: auto; overscroll-behavior: auto; color: var(--muted); white-space: pre-wrap;
+  overflow-wrap: anywhere; font: var(--w-reg) var(--t-sm)/19px var(--sans); border-radius: var(--r-sm); }
+.cd-thought:focus { outline: none; }
+.cd-thought:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 2px; }
+
+.cd-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0; color: var(--muted);
+  font: var(--w-reg) var(--t-sm)/1.5 var(--sans); }
+.cd-end-error { color: var(--err-text); }
+.cd-continue { padding: 2px var(--sp-3); border: 1px solid var(--solid); border-radius: var(--btn-r, 6px); background: var(--solid);
+  color: var(--on-solid); font: var(--w-med) var(--t-xs)/1.6 var(--sans); cursor: pointer; }
+.cd-continue:hover { background: var(--solid-hover); border-color: var(--solid-hover); }
+.cd-continue:disabled { opacity: .6; cursor: default; }
+
+/* A question in the answer: a card with the options where the reply asked it; Continue sends the answer. */
+.cd-question { display: grid; gap: var(--sp-2); margin: var(--sp-3) 0; padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--border-strong); border-radius: var(--r-lg); background: var(--surface); }
+.cd-question-text { margin: 0; color: var(--text); font: var(--w-semi) var(--t-chat)/1.45 var(--sans); text-wrap: balance; }
+.cd-options { display: grid; gap: 2px; }
+.cd-option { display: flex; align-items: flex-start; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2); border-radius: var(--r-md);
+  color: var(--text); font: var(--w-reg) var(--t-chat)/1.45 var(--sans); cursor: pointer; }
+.cd-option:hover { background: var(--surface2); }
+/* Drawn, not native: a disabled native radio is grey whatever it holds, so an answered card hid its answer. */
+.cd-option input { appearance: none; flex: none; display: grid; place-content: center; width: 15px; height: 15px;
+  margin: 2px 0 0; border: 1.5px solid var(--border-strong); border-radius: 50%; background: var(--bg); cursor: inherit; }
+.cd-option input::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent-fill); transform: scale(0); }
+.cd-option input:checked { border-color: var(--accent-fill); }
+.cd-option input:checked::before { transform: scale(1); }
+.cd-option input:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 2px; }
+.cd-option:has(input:disabled) { cursor: default; }
+.cd-option:has(input:disabled):hover { background: transparent; }
+.cd-option:has(input:disabled:not(:checked)) { color: var(--muted); }
+.cd-option:has(input:disabled:checked) { font-weight: var(--w-semi); }
+.cd-question .cd-other { box-sizing: border-box; width: calc(100% - 31px); margin: var(--sp-1) 0 0 31px; padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--border-strong); border-radius: var(--r-md); background: var(--bg); color: var(--text);
+  font: var(--w-reg) var(--t-chat)/1.45 var(--sans); }
+.cd-question .cd-other:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 1px; }
+.cd-question .cd-other::placeholder { color: var(--muted); }
+.cd-question-go { justify-self: stretch; padding: var(--sp-1) var(--sp-3); font-size: var(--t-sm); }
+.cd-question-note { margin: 0; color: var(--muted); font: var(--w-reg) var(--t-xs)/1.4 var(--sans); }
+/* A card of several questions (a form): numbered groups, a hairline between them, one button under all. */
+.cd-form { gap: 0; }
+.cd-form-q { display: grid; gap: var(--sp-2); min-width: 0; padding: var(--sp-3) 0; }
+.cd-form-q:first-child { padding-top: 0; }
+.cd-form-q + .cd-form-q { border-top: 1px solid var(--border); }
+.cd-form > .cd-question-go, .cd-form > .cd-question-note { margin-top: var(--sp-2); }
+
+/* Sources: a pill with the site where a fact is cited (its card on hover), a Sources
+   button under the reply with the sites' favicons, and a panel beside the conversation listing them all. */
+.cd-fav { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 16px; height: 16px;
+  border-radius: 50%; overflow: hidden; background: var(--surface); color: var(--muted); }
+/* A site's own icon sits on a white disc: a dark logo (BBC's blocks, GitHub's cat) would vanish on
+   a dark theme's surface, and inset, a square one isn't clipped to the circle. */
+.cd-fav:has(img) { background: #fff; }
+.cd-fav img { width: 12px; height: 12px; display: block; }
+.cd-fav .codicon { font-size: 11px; }
+.cd-source-cards { display: grid; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.cd-source { display: grid; gap: 2px; min-width: 0; }
+.cd-source-cards .cd-source { padding: var(--sp-2) 0; border-bottom: 1px solid var(--border); }
+.cd-source-cards .cd-source:last-child { border-bottom: 0; }
+.cd-source-site { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; color: var(--muted);
+  font: var(--w-reg) var(--t-xs)/1.4 var(--sans); }
+.cd-source-site > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-source-open { padding: 0; border: 0; background: transparent; text-align: left; color: var(--link);
+  font: var(--w-med) var(--t-sm)/1.4 var(--sans); overflow-wrap: anywhere; cursor: pointer; }
+.cd-source-open:hover { text-decoration: underline; }
+.cd-source-open:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 2px; }
+.cd-source-snippet { margin: 0; color: var(--muted); font: var(--w-reg) var(--t-xs)/1.5 var(--sans); overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.cd-searched { margin: var(--sp-1) 0; color: var(--muted); font: var(--w-reg) var(--t-xs)/1.5 var(--sans); overflow-wrap: anywhere; }
+.cd-sources-button { display: inline-flex; align-items: center; gap: var(--sp-2); align-self: flex-start; height: var(--control);
+  padding: 0 var(--sp-3) 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--btn-r, 6px); background: var(--surface);
+  color: var(--text); font: var(--w-med) var(--t-xs)/1 var(--sans); cursor: pointer; }
+.cd-sources-button:hover { border-color: var(--border-strong); }
+.cd-sources-button:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 2px; }
+.cd-fav-stack { display: inline-flex; }
+.cd-fav-stack .cd-fav { box-shadow: 0 0 0 2px var(--surface); }
+.cd-fav-stack .cd-fav + .cd-fav { margin-left: -5px; }
+.cd-panel { position: fixed; z-index: 35; top: 0; right: 0; bottom: 0; width: min(380px, 92vw); display: flex; flex-direction: column;
+  border-left: 1px solid var(--border-strong); background: var(--bg); box-shadow: -8px 0 28px rgba(0, 0, 0, .22); }
+.cd-panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4);
+  border-bottom: 1px solid var(--border); }
+.cd-panel-title { margin: 0; color: var(--text-strong); font: var(--w-semi) var(--t-sm)/1.4 var(--sans); }
+.cd-panel .cd-sources-list { flex: 1; min-height: 0; overflow-y: auto; padding: var(--sp-2) var(--sp-4) var(--sp-4); }
+.cd-sources-heading { margin: var(--sp-3) 0 0; color: var(--muted); font: var(--w-semi) var(--t-xs)/1.4 var(--sans); letter-spacing: .02em; }
+
+.cd-actions { display: flex; align-items: center; gap: var(--sp-1); min-height: var(--control-sm); }
+/* A message you sent shows its buttons when pointed at or focused; its time always. Hiding them only while it isn't
+   (rather than showing them on hover) leaves a disabled one its own dimmer look. */
+.cd-user:not(:hover):not(:focus-within) .cd-actions:not(.cd-actions-shown) > :not(.cd-time) { opacity: 0; }
+/* Where nothing hovers (a touch screen) they are always in sight (14 Nov). */
+@media (hover: none) { .cd-user:not(:hover):not(:focus-within) .cd-actions:not(.cd-actions-shown) > :not(.cd-time) { opacity: 1; } }
+/* When a message was sent or written (media/msgtime.js); the whole date is its tooltip. */
+.cd-time { color: var(--muted); font: var(--w-reg) var(--t-xs)/1.4 var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap;
+  padding: 0 var(--sp-1); }
+.cd-action:disabled { opacity: .45; cursor: default; background: transparent; }
+/* ‹ 2 / 3 ›: the version of the conversation from this point. */
+.cd-versions { display: inline-flex; align-items: center; gap: 2px; color: var(--muted); font: var(--w-med) var(--t-xs)/1 var(--sans);
+  font-variant-numeric: tabular-nums; }
+.cd-versions-count { min-width: 34px; text-align: center; }
+/* Editing a message you sent. */
+.cd-edit { display: flex; flex-direction: column; gap: var(--sp-2); width: min(85%, 640px); padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--hair-strong); border-radius: var(--r-bubble, 10px); background: var(--box); }   /* (it stands where the bubble stood: the bubble's corner) */
+.cd-edit-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); }
+.cd-edit-cancel { padding: 2px var(--sp-3); border: 1px solid var(--border-strong); border-radius: var(--btn-r, 6px); background: transparent;
+  color: var(--text); font: var(--w-semi) var(--t-xs)/1.6 var(--sans); cursor: pointer; }
+.cd-edit-cancel:hover { background: var(--surface); }
+.cd-action { display: inline-flex; align-items: center; justify-content: center; width: var(--control-sm); height: var(--control-sm);
+  padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted); cursor: pointer; }
+.cd-action:hover { background: var(--surface2); color: var(--text); }
+.cd-trace { width: auto; padding-inline: 7px; font: var(--w-med, 500) 11px/1 var(--sans); }
+.cd-meta { color: var(--faint); font: var(--w-reg) var(--t-xs)/1.4 var(--sans); padding-left: var(--sp-1); }
+
+.cd-foot { flex: none; padding-bottom: var(--sp-2); }
+.cd-notice { margin: 0 0 var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--err); border-radius: var(--r-md);
+  background: var(--err-soft); color: var(--text); font: var(--w-reg) var(--t-sm)/1.5 var(--sans); }
+.cd-notice[data-kind="info"] { border-color: var(--border-strong); background: var(--surface2); }
+.cd-notice-link { padding: 0; border: 0; background: none; color: var(--link, var(--accent-text)); font: inherit; cursor: pointer; }
+.cd-notice-link:hover { text-decoration: underline; }
+.cd-notice-detail { display: block; margin-top: var(--sp-1); color: var(--muted); font: var(--w-reg) var(--t-xs)/1.45 var(--mono, monospace); overflow-wrap: anywhere; white-space: pre-wrap; }
+.cd-notice-detail[hidden] { display: none; }
+/* As main DGC's box: no accent ring around what you look at all day; the send button carries the accent. */
+.cd-box { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3) var(--sp-3) var(--sp-2);
+  border: 1px solid var(--border-strong); border-radius: var(--r-box); background: var(--box); box-shadow: var(--lift-box); }
+.cd-box:focus-within { border-color: var(--border-strong); }
+/* Attachments: chips in the box before sending, and on the message once sent. */
+.cd-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
+/* Each attachment is the shared pill (media/shared/composer.css); its size or length is a quiet word after the name. */
+.cd-chip-about { color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cd-sent { justify-content: flex-end; }
+/* Images you sent, as thumbnails; a click shows one larger. */
+.cd-thumbs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); max-width: 85%; }
+.cd-thumb { padding: 0; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface2); overflow: hidden; cursor: zoom-in; }
+.cd-thumb img { display: block; max-width: 220px; max-height: 160px; object-fit: cover; }
+.cd-thumb-big { cursor: zoom-out; }
+/* A picture you attached, with its "…" on its corner (media/shared/filemenu.js): on a solid ground, so it reads over any picture. */
+.cd-thumb-card { position: relative; display: inline-flex; max-width: 100%; }
+.cd-thumb-card > .dgc-file-more { position: absolute; top: 6px; right: 6px; background: var(--raised, var(--surface2)); color: var(--text); border: 1px solid var(--border); }
+.cd-thumb-card > .dgc-file-more:hover, .cd-thumb-card > .dgc-file-more[aria-expanded="true"] { background: var(--surface); }
+/* A file you attached: its chip, then its "…". */
+.cd-sent > .cd-chip[data-file-card] { gap: 2px; }
+.cd-thumb-big img { max-width: min(100%, 720px); max-height: 70vh; object-fit: contain; }
+/* An image the reply made: the picture on its own row above the card's name and buttons. */
+.cd-file-image { flex-wrap: wrap; }
+/* The picture on a row of its own (the file's name and buttons under it), its frame exactly the picture's size: a frame
+   as wide as the row showed its grey background beside any picture narrower than the row. */
+.cd-file-image > .cd-thumb { flex: 0 0 100%; max-width: 100%; border: 0; border-radius: 0; background: none; text-align: left; }
+.cd-file-image > .cd-thumb img { max-width: min(100%, 360px); max-height: 280px; object-fit: contain;
+  border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface2); }
+.cd-thumb-missing { display: block; padding: var(--sp-3) var(--sp-4); color: var(--muted); font: var(--w-med) var(--t-xs)/1.4 var(--sans); }
+/* What a vision model saw, for a chat whose own model can't see. */
+.cd-seen { max-width: 85%; color: var(--muted); font: var(--w-reg) var(--t-xs)/1.5 var(--sans); }
+.cd-seen summary { cursor: pointer; text-align: right; }
+.cd-seen-text { margin-top: var(--sp-1); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--surface);
+  white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow-y: auto; }
+/* Dragging files over the tab: the box says "Drop to attach" (the shared overlay). */
+
+.cd-input { width: 100%; min-height: 24px; max-height: 40vh; resize: none; border: 0; outline: none; padding: 0 var(--sp-1);
+  background: transparent; color: var(--text-strong); font: var(--w-reg) calc(var(--t-chat) + 1px)/1.55 var(--sans); }
+.cd-input:focus-visible { outline: none; }
+/* This box's words are a pixel larger than Work's, so a mark's place against them is half a pixel off Work's. */
+.cd-input .composer-artifact-mark { top: 0; }
+.cd-input .composer-plugin-mark { top: .5px; }
+.cd-input .composer-pip-face { top: -1.5px; }
+.cd-input.is-empty::before, .cd-input::placeholder { color: var(--muted); }
+/* One row however narrow the box. Below 640px the tools keep their icons and drop their words (each keeps its name
+   for a screen reader, and its tooltip), so the meter, the model and Send hold their places on the right; the model's
+   name gives way last, cut short. A container query: the box is as narrow as the editor group, not the window. */
+.cd-box { container: cd-box / inline-size; position: relative; }     /* (relative: the Output menu opens above the box) */
+.cd-tools { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--sp-2); min-width: 0; }
+.cd-tools > * { flex: none; }
+.cd-tools > .cd-spacer { flex: 1 1 0; min-width: 0; }
+/* The meter, the model and Send: one group, always together at the right end. */
+.cd-tools-end { display: flex; align-items: center; gap: var(--sp-2); flex: 0 1 auto; min-width: 0; margin-left: auto; }
+.cd-tools-end > * { flex: none; }
+.cd-tools-end > .cd-picker { flex: 0 1 auto; min-width: 0; }
+@container cd-box (max-width: 640px) {
+  .cd-tool { width: var(--control); padding: 0; justify-content: center; }
+  .cd-tool .cd-tool-label, .cd-toggle .cd-tool-label { display: none; }
+  /* Its choice stays in words, short: "Slides" beside the kind's icon (Auto is the icon alone). */
+  .cd-output .cd-tool[aria-pressed="true"] { width: auto; padding: 0 var(--sp-2); }
+  .cd-output .cd-tool[aria-pressed="true"] .cd-tool-label { display: inline; }
+  .cd-output .cd-tool[aria-pressed="true"] .cd-output-prefix { display: none; }
+  /* Without its word, Incognito is its ghost alone, square like its neighbours (.cd-tools: outweighs the base rule below). */
+  .cd-tools .cd-toggle { width: var(--control); padding: 0; justify-content: center; }
+}
+/* Too full for the model's name at this width (a long name, Incognito on a new chat): the chips give up their words first,
+   no further than it takes. fitModelName() in chatdgc.js sets these: Incognito's word, Folder's, all of them as under 640px
+   above, then the meter's figure. */
+.cd-box.cd-fit-1 .cd-toggle .cd-tool-label, .cd-box.cd-fit-2 #cd-folder .cd-tool-label, .cd-box.cd-fit-3 .cd-tool .cd-tool-label,
+.cd-box.cd-fit-4 #cd-context-pct { display: none; }
+.cd-box.cd-fit-1 .cd-toggle { width: var(--control); padding: 0; justify-content: center; }
+.cd-box.cd-fit-2 #cd-folder, .cd-box.cd-fit-3 .cd-tool { width: var(--control); padding: 0; justify-content: center; }
+/* Narrower still: the model keeps its arc and chevron (its name is the pill's tooltip and heads its menu)... */
+@container cd-box (max-width: 420px) {
+  .cd-tools, .cd-tools-end { gap: var(--sp-1); }
+  .cd-model-name { display: none; }
+  /* With no name left to cut, the meter, the model, the microphone and Send keep their room: the chips give way. */
+  .cd-tools-end { flex-shrink: 0; }
+}
+/* ...and the meter its pie, and the model its arc alone (beside the microphone, the chevron has no room). */
+@container cd-box (max-width: 340px) {
+  .cd-tools, .cd-tools-end { gap: 2px; }
+  #cd-context-pct { display: none; }
+  .cd-model-pill { padding: 0 var(--sp-1); }
+  .cd-model-pill > .codicon.cd-model-chevron { display: none; }
+}
+/* Too narrow for one row (both side bars open, say): the tools take the first row and the group the second, at the
+   right, rather than Send leaving the box. */
+@container cd-box (max-width: 270px) {
+  .cd-tools { flex-wrap: wrap; row-gap: var(--sp-1); }
+  .cd-tools > .cd-spacer { display: none; }
+}
+/* Dictation: while it records, the voice bar (media/voicebar.css) takes the tools row's place. */
+.cd-voice { display: none; }
+.cd-box:is(.dictating, .talking) .cd-tools { display: none; }
+.cd-box:is(.dictating, .talking) .cd-voice { display: flex; min-height: var(--control); }
+/* Voice mode where Send is, in the brand's purple, while the box is empty. */
+.cd-send.cd-voicemode { background: var(--accent-fill); color: #fff; }
+.cd-send.cd-voicemode:hover { background: var(--accent-hover); }
+/* The model and its thinking, as main DGC's model control: the name, a small arc for thinking, a chevron. */
+.cd-picker { position: relative; display: inline-flex; min-width: 0; }
+.cd-model-pill { display: inline-flex; align-items: center; gap: var(--sp-1); max-width: 240px; min-width: 0; height: var(--control);
+  padding: 0 var(--sp-1) 0 var(--sp-2); border: 0; border-radius: var(--r-md); background: transparent; color: var(--text);
+  font: var(--w-med) var(--t-sm)/1 var(--sans); cursor: pointer; transition: background .12s; }
+.cd-model-pill:hover, .cd-model-pill[aria-expanded="true"] { background: var(--surface); }
+.cd-model-pill:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 1px; }
+.cd-model-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* No provider has no arc or chevron to fall back on: the words stay at every width, whole, and the chips give way. */
+.cd-model-pill[data-no-provider] { flex-shrink: 0; max-width: none; }
+.cd-model-pill[data-no-provider] .cd-model-name { display: inline; overflow: visible; }
+@container cd-box (max-width: 420px) {
+  .cd-box:has(.cd-model-pill[data-no-provider]) #cd-context-pct { display: none; }
+}
+/* Too narrow for the words on one row: the tools take the first row and the group the second, as under 270px above. */
+@container cd-box (max-width: 395px) {
+  .cd-box:has(.cd-model-pill[data-no-provider]) .cd-tools { flex-wrap: wrap; row-gap: var(--sp-1); }
+  .cd-box:has(.cd-model-pill[data-no-provider]) .cd-tools > .cd-spacer { display: none; }
+}
+.cd-pill-arc { flex: none; width: 16px; height: 10px; }
+.cd-arc-track, .cd-arc-fill { fill: none; stroke-width: 2; stroke-linecap: round; }
+.cd-arc-track { stroke: var(--border-strong); }
+.cd-arc-fill { stroke: var(--accent-text, var(--accent)); }
+.cd-model-chevron { flex: none; color: var(--faint); font-size: var(--t-sm); }
+/* Where ChatDGC's menus open and how big they are; how they look (surface, lift, rows, headings, motion) is the shared
+   menu, media/shared/menu.css, the same as Work's and a Pip's. */
+/* Incognito (picked 9 Nov): a ghost and its word, like the tools beside it. The checkbox stays (focus, Space, the
+   screen reader's "checkbox, checked") but is drawn by the ghost, lit when on: a bare native box read as a white square. */
+.cd-toggle { position: relative; display: inline-flex; align-items: center; gap: 6px; height: var(--control); padding: 0 var(--sp-2);
+  border-radius: var(--r-row); color: var(--muted); font: var(--w-med) var(--t-xs)/1 var(--sans); cursor: pointer;
+  transition: background-color var(--dur-hover) ease, color var(--dur-hover) ease; }
+.cd-toggle input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.cd-toggle .cd-ghost { flex: none; width: 16px; height: 16px; }
+.cd-toggle:hover { background: var(--wash); color: var(--text); }
+.cd-toggle:has(input:checked) { color: var(--accent-text); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.cd-toggle:has(input:focus-visible) { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 1px; }
+.cd-badge.cd-incognito { display: inline-flex; align-items: center; gap: 4px; }
+.cd-badge.cd-incognito[hidden] { display: none; }
+.cd-badge.cd-incognito .cd-ghost { width: 12px; height: 12px; flex: none; }
+.cd-spacer { flex: 1 1 auto; }
+/* margin-left:auto, not only the spacer: when a narrow box wraps the tools, Send still ends the row on the right. */
+.cd-send { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: var(--control); height: var(--control);
+  padding: 0; border: 0; border-radius: var(--r-full); background: var(--accent-fill); color: #fff; cursor: pointer; }
+.cd-send:hover { background: var(--accent-hover); }
+.cd-send:disabled { background: var(--border-strong); color: var(--faint); cursor: default; }
+.cd-stop { background: var(--text-strong); color: var(--bg); }
+.cd-stop:hover { background: var(--text); }
+/* While it answers, Send (now "queue") sits just before Stop, not halfway along the row. */
+#cd-send:not([hidden]) + #cd-stop { margin-left: var(--sp-1); }
+/* Messages waiting their turn (the queue): above the box's text, one line each, in the order they'll go. */
+/* The bar for what is going on (media/shared/tray.css, the same as Work's and a Pip's chat) on ChatDGC's box: it
+   meets the box, and its shell goes round it. The queue is its pill's detail: its rows open in the popover above. */
+.cd-foot .rail-line.has-chips { margin: 0 calc(-1 * var(--shell-pad)); }
+.rail-pop .cd-queue { padding: 0 var(--sp-3) var(--sp-2); border-bottom: 0; }
+.cd-queue { display: grid; gap: 2px; padding-bottom: var(--sp-2); border-bottom: 1px solid var(--border); }
+.cd-queue-head { margin: 0; color: var(--muted); font: var(--w-med) var(--t-xs)/1.4 var(--sans); }
+/* (A column of rows as tall as their own words: a row that asks about a draft wraps its question under it, and in a
+   grid with a most height the tracks were squeezed under the question's buttons.) */
+.cd-queue-list { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; max-height: 132px; overflow-y: auto; }
+.cd-queue-list > .cd-queue-item { flex: none; }
+.cd-queue-list:has(.asking) { max-height: 200px; }
+.cd-queue-item { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; border-radius: var(--r-sm);
+  color: var(--text); font: var(--w-reg) var(--t-sm)/1.5 var(--sans); }
+.cd-queue-item:hover { background: var(--surface); }
+.cd-fine { margin: var(--sp-2) 0 0; text-align: center; color: var(--faint); font: var(--w-reg) var(--t-xs)/1.4 var(--sans); }
+
+@media (max-width: 520px) {
+  .cd-column { padding: 0 var(--sp-3); }
+  .cd-bubble { max-width: 92%; }
+  .cd-model-pill { max-width: 160px; }
+}
+@media (forced-colors: active) {
+  .cd-bubble, .cd-box { border: 1px solid CanvasText; }
+  .cd-arc-fill { stroke: Highlight; }
+  .cd-send, .cd-continue { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}
+
+/* Keyboard shortcuts. */
+.cd-keys { width: min(420px, calc(100vw - 32px)); padding: var(--sp-4) var(--sp-5); background: var(--surface); color: var(--text); }
+
+.cd-keys h2 { margin: 0 0 var(--sp-3); color: var(--text-strong); font: var(--w-semi) var(--t-lg)/1.3 var(--sans); }
+.cd-keys dl { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-2) var(--sp-4); margin: 0 0 var(--sp-4); align-items: center; }
+.cd-keys dt { white-space: nowrap; }
+.cd-keys dd { margin: 0; color: var(--muted); font: var(--w-reg) var(--t-sm)/1.4 var(--sans); }
+.cd-keys kbd { display: inline-block; min-width: 20px; padding: 1px 6px; border: 1px solid var(--border-strong); border-bottom-width: 2px;
+  border-radius: var(--r-sm); background: var(--surface2); color: var(--text); font: var(--w-med) var(--t-xs)/1.5 var(--sans); text-align: center; }
+
+/* The context window: the meter in the box, its details, the summary of earlier messages. */
+.cd-meter { display: inline-flex; align-items: center; gap: 4px; height: var(--control); padding: 0 var(--sp-2) 0 var(--sp-1);
+  border: 0; border-radius: var(--btn-r, 6px); background: transparent; color: var(--muted); cursor: pointer;
+  font: var(--w-med) var(--t-xs)/1 var(--sans); font-variant-numeric: tabular-nums; --meter: var(--accent-text, var(--accent)); }
+.cd-meter:hover { background: var(--surface); color: var(--text); }
+/* The usage meter (media/shared/usagemeter.js) beside the context meter, and "Using ChatGPT plan" beside the model pill. */
+.cd-usage-slot:empty { display: none; }
+.cd-meter.cd-usage { padding: 0 var(--sp-1); }
+.cd-plan-note { min-width: 0; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted);
+  font: var(--w-med) var(--t-xs)/1 var(--sans); }
+.cd-box.cd-fit-4 .cd-plan-note { display: none; }
+.cd-meter[data-level="mid"] { --meter: var(--warn); color: var(--warn); }
+.cd-meter[data-level="high"] { --meter: var(--del-text); color: var(--del-text); }
+.cd-meter .codicon { font-size: var(--t-lg); }
+/* Its details, laid out as main DGC's context window menu (its own classes: context-head, -track, -split, -action). */
+.cd-pop { margin: 0 0 var(--sp-2) auto; width: min(320px, 100%); max-height: calc(100vh - 170px); overflow-y: auto; padding: var(--sp-3); border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg); background: var(--surface); }
+.cd-pop-pct { color: var(--accent-text); font: var(--w-bold) var(--t-xl)/1 var(--mono); font-variant-numeric: tabular-nums; }  /* main DGC's #ctx-pct */
+/* The context window floats over the chat as main DGC's does (.cmenu.context-menu), above the box: in the footer's
+   flow it made the footer taller, and the footer's band beside it covered the chat (reported 28 Oct). */
+.cd-foot .cd-column { position: relative; }
+#cd-context-pop { position: absolute; right: var(--sp-4); bottom: 100%; z-index: 20; margin: 0 0 var(--sp-2);
+  width: min(310px, calc(100vw - 20px)); }
+.cd-pop-rows { margin-top: var(--sp-2); }
+.cd-pop .context-split span + span { font-family: var(--sans); }
+.cd-pop .context-action + .context-action { margin-top: var(--sp-2); }
+.cd-pop h3 { margin: 0 0 var(--sp-1); color: var(--text-strong); font: var(--w-semi) var(--t-base)/1.3 var(--sans); }
+.cd-pop-lead, .cd-pop-note { margin: 0 0 var(--sp-2); color: var(--muted); font: var(--w-reg) var(--t-xs)/1.5 var(--sans); }
+.cd-pop-note { margin-top: var(--sp-2); }
+.cd-pop-row { display: flex; justify-content: space-between; gap: var(--sp-3); padding: 2px 0; font: var(--w-reg) var(--t-sm)/1.5 var(--sans); }
+.cd-pop-num { font-variant-numeric: tabular-nums; color: var(--text-strong); }
+.cd-pop .cd-edit-actions { justify-content: flex-start; flex-wrap: wrap; }
+.cd-summary { border: 1px dashed var(--border-strong); border-radius: var(--r-md); padding: var(--sp-1) var(--sp-3); }
+.cd-summary-label { cursor: pointer; color: var(--muted); font: var(--w-med) var(--t-sm)/1.8 var(--sans); }
+.cd-summary-label:hover { color: var(--text); }
+.cd-summary .cd-summary-text { margin: var(--sp-1) 0 var(--sp-2); overflow-wrap: anywhere; color: var(--text);
+  font: var(--w-reg) var(--t-sm)/1.55 var(--sans); max-height: 320px; overflow-y: auto; }
+.cd-summary-note { margin: 0 0 var(--sp-2); color: var(--faint); font: var(--w-reg) var(--t-xs)/1.4 var(--sans); }
+.cd-summary .cd-edit-input { width: 100%; margin: var(--sp-2) 0; }
+.cd-summary .cd-edit-actions { margin-bottom: var(--sp-2); }
+.cd-summary > .cd-edit-cancel { margin-bottom: var(--sp-2); }
+
+/* Deep research. The toggle in the box; then the reply's card: the plan (to edit or start), the reading as it
+   happens, or how it went; the report below it; and the report on its own, full screen. */
+/* Deep research and Study: borderless, as main DGC's footer buttons are; on, they wear the accent. */
+.cd-tool { display: inline-flex; align-items: center; gap: var(--sp-1); height: var(--control); padding: 0 var(--sp-2);
+  border: 1px solid transparent; border-radius: var(--r-md); background: transparent; color: var(--muted);
+  font: var(--w-med) var(--t-xs)/1 var(--sans); cursor: pointer; transition: background .12s, color .12s; }
+.cd-tool:hover { background: var(--surface); color: var(--text); }
+.cd-tool[aria-pressed="true"] { background: color-mix(in srgb, var(--accent-fill) 18%, transparent); color: var(--accent-text, var(--text-strong)); }
+.cd-tool:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 2px; }
+/* The Output chip: a tool like Deep research, with its choices in a menu above it. */
+/* Its menu opens above the whole box (.cd-box is its containing block), so in a narrow chat it never runs off the
+   edge from where the chip sits. */
+.cd-output { position: static; display: inline-flex; }
+.cd-output .cd-tool { max-width: 180px; }
+.cd-output .cd-tool-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* (Its left edge is the box's own inner edge, where the "+" that opens it starts: it stood 4px to the left of it.) */
+.cd-output-menu { position: absolute; left: var(--sp-3); bottom: 100%; z-index: 20; margin-bottom: var(--sp-2); width: min(320px, calc(100% - 2 * var(--sp-3))); }
+.cd-output-desc { padding-left: var(--sp-3); }
+/* The Folder chip: Output's look. With a folder it shows the folder's name, cut short, and is the first in the row to
+   give way when the row is full (the spacer goes first); its menu opens above the box as Output's does. */
+/* Chosen, Output and Folder give way first when the row is full (their words cut short, never their icons), well
+   before the model's name does: in a 360px tab with both chosen, Send was pushed past the box's edge. Not chosen, each
+   is a tool like Study and keeps its word. */
+.cd-tools > .cd-output:has(> .cd-tool[aria-pressed="true"]) { flex: 0 2 auto; min-width: var(--control); }
+.cd-tools > .cd-folder:has(> .cd-tool[aria-pressed="true"]) { flex-shrink: 8; }  /* first: its name is in its tooltip and menu */
+.cd-output .cd-tool { min-width: 0; }
+.cd-output .cd-tool > .codicon { flex: none; }
+.cd-output .cd-tool-label { min-width: 0; }
+.cd-folder .cd-tool { max-width: 200px; }
+.cd-folder .cd-tool[aria-busy="true"] { cursor: progress; }
+/* The path and the note line up with the rows' words (10 px in, as the shared menu's rows). */
+.cd-folder-path { display: block; padding: 0 10px 2px; color: var(--text-strong); overflow-wrap: anywhere;
+  font: var(--w-reg) var(--t-xs)/1.45 var(--mono); }
+.cd-folder-note { display: block; margin-bottom: var(--sp-1); padding: 0 10px var(--sp-2); border-bottom: 1px solid var(--hair);
+  color: var(--muted); font: var(--w-reg) var(--t-xs)/1.4 var(--sans); }
+.dgc-menu .cd-folder-item[aria-disabled="true"] { cursor: default; }
+.dgc-menu .cd-folder-item[aria-disabled="true"] .cd-output-name, .dgc-menu .cd-folder-item[aria-disabled="true"] > .codicon { color: var(--muted); }
+.dgc-menu .cd-folder-item[aria-disabled="true"]:hover { background: transparent; }
+.dgc-menu .cd-folder-item[aria-disabled="true"]:focus-visible { background: var(--wash); }
+.cd-research-chip { display: inline-flex; align-items: center; gap: var(--sp-1); align-self: flex-end; color: var(--muted);
+  font: var(--w-med) var(--t-xs)/1.4 var(--sans); }
+.cd-research { display: grid; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg); background: var(--surface); }
+.cd-research-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); color: var(--text-strong);
+  font: var(--w-semi) var(--t-sm)/1.4 var(--sans); }
+.cd-research[data-status="running"] .cd-research-label, .cd-research[data-status="planning"] .cd-research-label,
+.cd-research[data-status="writing"] .cd-research-label, .cd-research[data-status="checking"] .cd-research-label {
+  animation: pulse 1.6s ease-in-out infinite; }
+.cd-research-stats { color: var(--muted); font: var(--w-reg) var(--t-xs)/1.4 var(--sans); font-variant-numeric: tabular-nums; }
+.cd-plan-title { margin: 0; color: var(--text); font: var(--w-semi) var(--t-chat)/1.45 var(--sans); text-wrap: balance; }
+.cd-plan-steps { margin: var(--sp-1) 0 0; padding-left: var(--sp-5); color: var(--text); font: var(--w-reg) var(--t-chat)/1.55 var(--sans); }
+.cd-plan-steps li + li { margin-top: 2px; }
+.cd-plan-steps li.cd-step-covered .codicon { margin-left: var(--sp-1); color: var(--vscode-testing-iconPassed, var(--muted)); font-size: 12px; vertical-align: -1px; }
+.cd-research-how { margin: var(--sp-3) 0 0; padding-top: var(--sp-2); border-top: 1px solid var(--border); color: var(--muted);
+  font: italic var(--w-reg) var(--t-xs)/1.55 var(--sans); }
+details.cd-research-how > summary { cursor: pointer; }
+details.cd-research-how > summary:hover { color: var(--text); }
+details.cd-research-how[open] { display: grid; gap: var(--sp-1); }
+.cd-research-corrected, .cd-research-removed, .cd-research-judgement { margin: 0; padding-left: var(--sp-5); font-style: normal; }
+.cd-plan-sites, .cd-research-note { margin: 0; color: var(--muted); font: var(--w-reg) var(--t-xs)/1.5 var(--sans); }
+.cd-research-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.cd-research-actions .cd-continue { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.cd-countdown { color: var(--muted); font: var(--w-med) var(--t-xs)/1 var(--sans); font-variant-numeric: tabular-nums; }
+.cd-research-log { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.cd-research-line { display: flex; align-items: flex-start; gap: var(--sp-2); min-width: 0; color: var(--muted);
+  font: var(--w-reg) var(--t-xs)/1.5 var(--sans); }
+.cd-research-line > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.cd-research-line .codicon { flex: none; margin-top: 2px; font-size: 12px; }
+.cd-line-note, .cd-line-steer { color: var(--text); }
+.cd-line-error { color: var(--err-text); }
+.cd-research-more > summary { cursor: pointer; color: var(--muted); font: var(--w-med) var(--t-xs)/1.8 var(--sans); }
+.cd-research-more > summary:hover { color: var(--text); }
+.cd-research-more[open] { display: grid; gap: var(--sp-2); }
+.cd-research-unsupported { margin: 0; padding-left: var(--sp-5); color: var(--muted); font: var(--w-reg) var(--t-xs)/1.5 var(--sans); }
+.cd-steer { display: flex; gap: var(--sp-2); }
+.cd-steer-input, .cd-plan-input { box-sizing: border-box; min-width: 0; flex: 1; padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--border-strong); border-radius: var(--r-md); background: var(--bg); color: var(--text);
+  font: var(--w-reg) var(--t-sm)/1.45 var(--sans); }
+.cd-steer-input:focus-visible, .cd-plan-input:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 1px; }
+.cd-plan-edit { display: grid; gap: var(--sp-2); }
+.cd-plan-field { display: grid; gap: 2px; color: var(--muted); font: var(--w-med) var(--t-xs)/1.5 var(--sans); }
+textarea.cd-plan-input { resize: vertical; }
+
+.cd-reader { position: fixed; inset: 0; z-index: 30; display: grid; grid-template-rows: auto 1fr; background: var(--bg); }
+.cd-reader-head { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--border); }
+.cd-reader-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-strong);
+  font: var(--w-semi) var(--t-sm)/1.4 var(--sans); }
+.cd-reader-body { display: grid; grid-template-columns: minmax(160px, 220px) minmax(0, 72ch) minmax(180px, 280px); justify-content: center;
+  gap: var(--sp-6); min-height: 0; overflow: auto; padding: var(--sp-5) var(--sp-4); }
+.cd-reader-toc, .cd-reader-sources { position: sticky; top: 0; align-self: start; display: grid; gap: 2px; }
+.cd-reader-label { margin: 0 0 var(--sp-1); color: var(--muted); font: var(--w-semi) var(--t-xs)/1.4 var(--sans); letter-spacing: .02em; }
+.cd-reader-link { padding: 2px var(--sp-2); border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted); text-align: left;
+  font: var(--w-reg) var(--t-xs)/1.45 var(--sans); cursor: pointer; }
+.cd-reader-link:hover { background: var(--surface); color: var(--text); }
+.cd-reader-h1 { color: var(--text); font-weight: var(--w-semi); }
+.cd-reader-h3 { padding-left: var(--sp-4); }
+.cd-reader-text { min-width: 0; }
+@media (max-width: 860px) {
+  .cd-reader-body { grid-template-columns: minmax(0, 1fr); }
+  .cd-reader-toc { display: none; }
+  .cd-reader-sources { position: static; }
+}
+
+/* What a reply saved to the user's memory: a quiet line under it, with Forget, and the way to all of it. */
+.cd-memory { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); color: var(--muted);
+  font: var(--w-reg) var(--t-xs)/1.5 var(--sans); }
+.cd-memory-row { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; }
+.cd-plugins-used { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) 6px; color: var(--muted); font: var(--w-reg) var(--t-xs)/1.5 var(--sans); }
+.cd-plugin { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; }
+.cd-plugin-mark { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; flex: none; }
+.cd-plugin-mark img { width: 14px; height: 14px; border-radius: 3px; object-fit: contain; }
+.cd-plugin-mark .codicon { font-size: 12px; }
+.cd-memory-row .codicon { font-size: 12px; }
+.cd-memory-text { min-width: 0; overflow-wrap: anywhere; }
+.cd-memory-forget, .cd-memory-manage { padding: 0; border: 0; background: none; color: var(--link, var(--accent-text)); font: inherit; cursor: pointer; }
+.cd-memory-forget:hover, .cd-memory-manage:hover { text-decoration: underline; }
+.cd-memory-forget:focus-visible, .cd-memory-manage:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 2px; }
+
+
+/* Pictures from the web above a reply (an image strip): each with its site, opening larger over the chat. */
+.cd-pictures { list-style: none; margin: 0 0 var(--sp-3); padding: 0; display: grid; gap: 6px; max-width: 640px;
+  grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cd-pictures[data-count="1"] { grid-template-columns: minmax(0, 320px); }
+.cd-pictures[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 440px; }
+.cd-pictures[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 540px; }
+.cd-picture-item { min-width: 0; }
+.cd-picture { position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0; border: 0; overflow: hidden;
+  border-radius: var(--r-md); background: var(--surface2); cursor: zoom-in; }
+.cd-picture img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .2s ease; }
+.cd-picture:hover img { transform: scale(1.04); }
+.cd-picture:focus-visible { outline: 2px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 2px; }
+.cd-picture-site { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 7px 4px; overflow: hidden; color: #fff;
+  font: var(--w-med) var(--t-xs)/1.2 var(--sans); text-align: left; text-overflow: ellipsis; white-space: nowrap;
+  background: linear-gradient(transparent, rgba(0, 0, 0, .66)); }
+.cd-lightbox { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+  gap: var(--sp-2); padding: var(--sp-4); background: rgba(0, 0, 0, .74); }
+.cd-lightbox-box { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; max-width: min(760px, 100%); max-height: 100%; }
+.cd-lightbox-top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); color: #e6e6e6;
+  font: var(--w-med) var(--t-xs)/1 var(--sans); font-variant-numeric: tabular-nums; }
+.cd-lightbox-top .cd-action, .cd-lightbox-nav { color: #f2f2f2; }
+.cd-lightbox-nav { flex: none; width: 32px; height: 32px; border-radius: var(--btn-r, 6px); background: rgba(255, 255, 255, .12); }
+.cd-lightbox-nav:hover { background: rgba(255, 255, 255, .22); }
+.cd-lightbox-frame { display: flex; flex-direction: column; gap: var(--sp-2); min-height: 0; margin: 0; padding: var(--sp-3);
+  overflow: auto; border: 1px solid var(--border-strong); border-radius: var(--r-lg); background: var(--bg); }
+.cd-lightbox-frame img { align-self: center; max-width: 100%; max-height: calc(100vh - 240px); object-fit: contain; border-radius: var(--r-md); }
+.cd-lightbox-caption { display: grid; gap: var(--sp-1); }
+.cd-lightbox-title { margin: 0; color: var(--text-strong); font: var(--w-med) var(--t-sm)/1.4 var(--sans); }
+.cd-lightbox-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.cd-lightbox-note { margin: 0; color: var(--faint); font: var(--w-reg) var(--t-xs)/1.4 var(--sans); }
+@media (max-width: 520px) { .cd-pictures, .cd-pictures[data-count="3"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .cd-picture img { transition: none; } .cd-picture:hover img { transform: none; } }
+
+/* Where a branch leaves the chat it came from (Branch in new chat): a rule with the original's name on it. */
+.cd-branched { display: flex; align-items: center; gap: var(--sp-3); margin: var(--sp-2) 0 var(--sp-4); color: var(--muted);
+  font: var(--w-reg) var(--t-xs)/1.4 var(--sans); }
+.cd-branched::before, .cd-branched::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.cd-branched-words { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 70%; }
+.cd-branched-words > span:not(.codicon) { flex: none; }
+.cd-branched-from { min-width: 0; overflow: hidden; padding: 0; border: 0; background: none; color: var(--link, var(--accent));
+  font: inherit; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.cd-branched-from:hover { text-decoration: underline; }
+.cd-branched-from:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 2px; }
+
+/* Projects: the project a chat is in, before its name; a project's page (a new chat in it): its name,
+   instructions and files as two cards, its memory, and its chats; the settings panel beside it. */
+.cd-crumb { display: inline-flex; align-items: center; gap: 4px; flex: none; max-width: 40%; min-height: 24px; padding: 0 4px 0 6px;
+  border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted); font: var(--w-med) var(--t-sm)/1 var(--sans); cursor: pointer; }
+.cd-crumb:hover { background: var(--surface2); color: var(--text); }
+.cd-crumb:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 1px; }
+.cd-crumb-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-crumb .codicon-chevron-right { font-size: 12px; color: var(--faint); }
+body.cd-on-project .cd-empty { text-align: left; }
+.cd-project { display: flex; flex-direction: column; gap: var(--sp-4); padding-block: var(--sp-5) var(--sp-4); }
+.cd-project-head { display: flex; align-items: center; gap: var(--sp-2); }
+.cd-project-head .project-icon { font-size: 22px; }
+.cd-project-name { flex: 1 1 auto; min-width: 0; margin: 0; overflow-wrap: anywhere; color: var(--text-strong); font: var(--w-semi) 22px/1.25 var(--sans); }
+.cd-project-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-3); }
+.cd-project-card { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; padding: var(--sp-3); border: 1px solid var(--border);
+  border-radius: var(--r-lg); background: var(--surface); color: var(--text); font: var(--w-reg) var(--t-sm)/1.45 var(--sans); text-align: left; }
+button.cd-project-card { cursor: pointer; }
+button.cd-project-card:hover { border-color: var(--border-strong); background: var(--surface2); }
+.cd-project-card:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 1px; }
+.cd-project-card-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.cd-project-card-title { color: var(--text-strong); font: var(--w-semi) var(--t-sm)/1.3 var(--sans); }
+.cd-project-card-text { color: var(--muted); overflow-wrap: anywhere; }
+.cd-project-chips { margin: 0; }
+.cd-project-memory { margin: 0; color: var(--muted); font: var(--w-reg) var(--t-xs)/1.4 var(--sans); }
+.cd-project-chats h3 { margin: 0 0 var(--sp-2); color: var(--text-strong); font: var(--w-semi) var(--t-sm)/1.3 var(--sans); }
+.cd-project-note { margin: 0; color: var(--muted); font: var(--w-reg) var(--t-sm)/1.45 var(--sans); }
+.cd-project-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+.cd-project-list li { border-bottom: 1px solid var(--border); }
+.cd-project-chat { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: var(--sp-2) var(--sp-1); border: 0; background: transparent;
+  color: var(--text); text-align: left; cursor: pointer; }
+.cd-project-chat:hover { background: var(--surface2); }
+.cd-project-chat:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: -1px; }
+.cd-project-chat-title { font: var(--w-med) var(--t-sm)/1.35 var(--sans); overflow-wrap: anywhere; }
+.cd-project-chat-preview { color: var(--muted); font: var(--w-reg) var(--t-xs)/1.4 var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-project-form { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4) var(--sp-4); }
+.cd-field-label { color: var(--text-strong); font: var(--w-semi) var(--t-xs)/1.3 var(--sans); }
+.cd-field { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--border-strong); border-radius: var(--r-md);
+  background: var(--bg); color: var(--text); font: var(--w-reg) var(--t-sm)/1.45 var(--sans); }
+.cd-field::placeholder { color: var(--muted-firm); opacity: 1; }   /* (the browser's own grey read 3.6:1) */
+.cd-field:focus { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 0; }
+.cd-project-instructions { resize: vertical; min-height: 120px; }
+.cd-field-note { align-self: flex-end; color: var(--faint); font: var(--w-reg) var(--t-xs)/1 var(--sans); font-variant-numeric: tabular-nums; }
+.cd-project-colors, .cd-project-memory-choice { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--sp-1) 0 0; padding: 0; border: 0; }
+.cd-project-colors legend, .cd-project-memory-choice legend { margin-bottom: var(--sp-1); padding: 0; }
+.cd-swatch { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid var(--border);
+  border-radius: var(--r-md); cursor: pointer; }
+.cd-swatch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.cd-swatch:has(input:checked) { border-color: var(--text); background: var(--surface2); }
+.cd-swatch:has(input:focus-visible) { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 1px; }
+.cd-swatch .project-icon { font-size: 16px; }
+.cd-project-memory-choice { flex-direction: column; }
+.cd-radio { display: grid; grid-template-columns: auto 1fr; column-gap: var(--sp-2); padding: var(--sp-2); border: 1px solid var(--border);
+  border-radius: var(--r-md); cursor: pointer; }
+.cd-radio:has(input:checked) { border-color: var(--accent); }
+.cd-radio input { grid-row: span 2; margin: 2px 0 0; accent-color: var(--accent); }
+.cd-radio-label { color: var(--text); font: var(--w-med) var(--t-sm)/1.35 var(--sans); }
+.cd-radio-about { color: var(--muted); font: var(--w-reg) var(--t-xs)/1.4 var(--sans); }
+.cd-project-delete { align-self: flex-start; margin-top: var(--sp-3); padding: 4px 0; border: 0; background: transparent; color: var(--err-text, #f87171);
+  font: var(--w-med) var(--t-sm)/1.3 var(--sans); cursor: pointer; }
+.cd-project-delete:hover { text-decoration: underline; }
+
+/* (The Library's look is media/shared/library.css: one module draws it here, in its editor tab, and in the side bar.) */
+
+/* A plugin's card under a reply, to confirm: what it would do, its inputs (editable), and the choice. */
+.cd-card { display: flex; flex-direction: column; gap: var(--sp-2); max-width: 560px; margin: var(--sp-2) 0; padding: var(--sp-3);
+  border: 1px solid var(--border-strong); border-radius: var(--r-lg); background: var(--surface); }
+.cd-card[data-status="waiting"] { border-color: color-mix(in srgb, var(--text) 30%, transparent); }
+.cd-card-head { display: flex; align-items: center; gap: var(--sp-2); }
+.cd-card-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  border-radius: var(--r-md); background: var(--surface2); color: var(--text-strong);
+  font: var(--w-semi) var(--t-sm)/1 var(--sans); }
+/* The plugin's own logo in place of its letter: on a light tile in both themes, as the logo was drawn for one. */
+.cd-card-mark.has-logo { background: transparent; border: 1px solid var(--border); }
+.cd-card-mark.logo-on-light { background: #fff; }
+.cd-card-mark.logo-on-dark { background: #1b1b1f; border-color: #1b1b1f; }
+.cd-card-mark img { width: 20px; height: 20px; border-radius: 4px; object-fit: contain; }
+.cd-card-calls { margin: 0; padding: 0 0 0 var(--sp-1); list-style: none; display: flex; flex-direction: column; gap: 2px;
+  color: var(--text); font: var(--w-reg) var(--t-xs)/1.45 var(--sans); overflow-wrap: anywhere; }
+.cd-card-actions-list { margin: 0; padding-left: 20px; color: var(--text); font: var(--w-reg) var(--t-xs)/1.5 var(--sans); }
+.cd-card-sent { font: var(--w-reg) var(--t-xs)/1.45 var(--sans); }
+.cd-card-sent > summary { cursor: pointer; color: var(--muted); }
+.cd-card-sent > summary:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 2px; }
+.cd-card-sent pre { margin: var(--sp-1) 0 0; max-height: 260px; overflow: auto; padding: var(--sp-2); border: 1px solid var(--border);
+  border-radius: var(--r-sm); background: var(--code); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere;
+  font: var(--w-reg) var(--t-xs)/1.5 var(--mono); }
+.cd-card-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cd-card-words strong { color: var(--text-strong); font: var(--w-semi) var(--t-sm)/1.35 var(--sans); }
+.cd-card-words small { color: var(--muted); font: var(--w-reg) var(--t-xs)/1.4 var(--sans); overflow-wrap: anywhere; }
+.cd-card-inputs { display: grid; grid-template-columns: minmax(70px, auto) 1fr; gap: 4px var(--sp-3); margin: 0;
+  font: var(--w-reg) var(--t-xs)/1.45 var(--sans); }
+.cd-card-inputs dt { color: var(--muted); }
+.cd-card-inputs dd { margin: 0; color: var(--text); overflow-wrap: anywhere; white-space: pre-wrap; max-height: 14em; overflow: auto; }
+.cd-card-calls .cd-card-inputs { margin: 2px 0 var(--sp-1) var(--sp-2); }
+.cd-card-fields { display: flex; flex-direction: column; gap: 4px; }
+.cd-card-error { margin: 0; color: var(--err-text); font: var(--w-reg) var(--t-xs)/1.4 var(--sans); }
+.cd-card-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.cd-card-note { margin: 0; color: var(--faint); font: var(--w-reg) var(--t-xs)/1.4 var(--sans); }
+.cd-card-status { margin: 0; color: var(--text); font: var(--w-med) var(--t-sm)/1.4 var(--sans); }
+.cd-card-failed { color: var(--err-text); }
+.cd-card-dismissed { color: var(--muted); }
+.cd-card-answer summary { color: var(--muted); font: var(--w-reg) var(--t-xs)/1.4 var(--sans); cursor: pointer; }
+.cd-card-answer pre { max-height: 200px; overflow: auto; margin: var(--sp-1) 0 0; padding: var(--sp-2); border-radius: var(--r-md);
+  background: var(--bg); color: var(--text); font: var(--w-reg) var(--t-xs)/1.45 var(--mono, ui-monospace, monospace); white-space: pre-wrap; }
+
+/* The same look as every card that asks (media/shared/card.css): its corner and hairline, its ground a step off the
+   page, its mark in a small grey tile, and its answers as pills. What the card holds and does is unchanged. */
+.cd-card { border-color: var(--hair); border-radius: var(--r-card); background: color-mix(in srgb, var(--text) 4.5%, transparent); }
+.cd-card-head { align-items: flex-start; gap: 9px; }
+.cd-card-mark { width: 22px; height: 22px; margin-top: 1px; border-radius: 7px; background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); font: var(--w-med) 11px/1 var(--sans); }
+.cd-card-mark img { width: 16px; height: 16px; }
+.cd-card-words strong { font: var(--w-med) var(--t-chat)/1.35 var(--sans); }
+.cd-card-words small { color: var(--text-2); font: var(--w-reg) var(--t-sm)/1.45 var(--sans); }
+.cd-card-actions button { border-radius: var(--btn-r, 6px); }
+
+/* A finished plugin card, folded to one row where it happened in the reply (as Work's tool steps): chevron, logo, what
+   it did, how it went. The card itself opens under the row, on a rule, without its own head (the row is its head). */
+.cd-cardrow { max-width: 560px; margin: var(--sp-1) 0; border: 1px solid transparent; border-radius: var(--r-md); }
+.cd-cardrow:hover, .cd-cardrow.open { border-color: var(--border); background: var(--surface); }
+.cd-cardrow-toggle { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-width: 0; min-height: 28px;
+  padding: var(--sp-1) var(--sp-2); border: 0; border-radius: var(--r-md); background: transparent; color: var(--text);
+  font: var(--w-med) var(--t-sm)/1.45 var(--sans); text-align: left; cursor: pointer; }
+.cd-cardrow-toggle:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: -1px; }
+.cd-cardrow-chev { flex: none; color: var(--faint); font-size: 12px; transition: transform .12s ease; }
+.cd-cardrow.open .cd-cardrow-chev { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .cd-cardrow-chev { transition: none; } }
+.cd-card-mark.cd-cardrow-mark { width: 18px; height: 18px; border-radius: 4px; font-size: var(--t-xs); }
+.cd-card-mark.cd-cardrow-mark img { width: 14px; height: 14px; border-radius: 3px; }
+.cd-cardrow-what { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--w-semi); }
+.cd-cardrow-state { flex: none; color: var(--muted); font: var(--w-reg) var(--t-xs)/1.4 var(--sans); white-space: nowrap; }
+.cd-cardrow-state.cd-card-failed { color: var(--err-text); }
+.cd-card.cd-card-in-row { margin: 0 var(--sp-2) var(--sp-2) 23px; padding: var(--sp-1) 0 var(--sp-1) var(--sp-3); border: 0;
+  border-left: 1px solid var(--border-strong); border-radius: 0; background: transparent; max-width: none; }
+.cd-card.cd-card-in-row[hidden] { display: none; }
+.cd-card-in-row > .cd-card-head { display: none; }
+.cd-card-apps { display: flex; flex-direction: column; gap: var(--sp-2); }
+
+/* Follow-ups: a few next messages under the last reply, each a row that sends itself. */
+.cd-followups { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: var(--sp-2);
+  padding-top: var(--sp-2); border-top: 1px solid var(--border); }
+.cd-followup { display: inline-flex; align-items: center; gap: var(--sp-2); max-width: 100%; padding: 5px var(--sp-2);
+  border: 0; border-radius: var(--r-md); background: transparent; color: var(--text); font: var(--w-reg) var(--t-sm)/1.4 var(--sans);
+  text-align: left; cursor: pointer; }
+.cd-followup .codicon { flex: none; color: var(--muted); font-size: 13px; }
+.cd-followup:hover { background: var(--surface2); }
+.cd-followup:hover .codicon { color: var(--accent-text, var(--accent)); }
+.cd-followup:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 0; }
+
+/* A file the reply made: one line of what it is, and Open / Save a copy…. */
+.cd-file { display: flex; align-items: center; gap: 12px; margin: 8px 0 0; padding: 10px 12px; max-width: 560px;
+  border: 1px solid var(--vscode-panel-border, rgba(128,128,128,.35)); border-radius: 10px;
+  background: var(--vscode-editorWidget-background, transparent); }
+.cd-file-badge { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px;
+  font: 700 10px/1 var(--vscode-font-family); letter-spacing: .04em; color: #fff; background: #6b7280; }
+.cd-file[data-format="docx"] .cd-file-badge { background: #2563eb; }
+.cd-file[data-format="pdf"] .cd-file-badge { background: #dc2626; }
+.cd-file[data-format="xlsx"] .cd-file-badge, .cd-file[data-format="csv"] .cd-file-badge { background: #15803d; }
+.cd-file[data-format="pptx"] .cd-file-badge { background: #c2410c; }
+.cd-file-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.cd-file-name { overflow-wrap: anywhere; }
+.cd-file-meta, .cd-file-note { color: var(--muted); }
+.cd-file-note { font-style: italic; }
+.cd-file-actions { display: flex; gap: 6px; flex: none; }
+.cd-file[data-removed] .cd-file-badge { opacity: .45; }
+@media (max-width: 420px) { .cd-file { flex-wrap: wrap; } .cd-file-actions { width: 100%; } }
+
+/* A writing block: a draft to send as it is, read as the email or message it is. */
+.cd-draft { display: flex; flex-direction: column; gap: var(--sp-2); margin: var(--sp-3) 0; padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--border-strong); border-radius: var(--r-lg); background: var(--surface); }
+.cd-draft-head { display: flex; align-items: center; gap: var(--sp-2); color: var(--muted);
+  font: var(--w-semi) var(--t-xs, 11px)/1 var(--sans); text-transform: uppercase; letter-spacing: .06em; }
+.cd-draft-tools { display: flex; gap: var(--sp-1); margin-left: auto; text-transform: none; letter-spacing: 0; }
+.cd-draft-tool { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border: 1px solid transparent;
+  border-radius: var(--r-md); background: transparent; color: var(--text); font: var(--w-reg) var(--t-sm)/1.2 var(--sans); cursor: pointer; }
+.cd-draft-tool:hover { background: var(--surface2); border-color: var(--border); }
+.cd-draft-tool:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 1px; }
+.cd-draft-to { color: var(--muted); font-size: var(--t-sm); overflow-wrap: anywhere; }
+.cd-draft-subject { font-weight: var(--w-semi); color: var(--text-strong); overflow-wrap: anywhere; }
+.cd-draft-body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.cd-draft-form { display: flex; flex-direction: column; gap: var(--sp-1); }
+.cd-draft-text { resize: vertical; min-height: 96px; }
+.cd-draft-buttons { display: flex; gap: var(--sp-2); margin-top: var(--sp-1); }
+@media (max-width: 420px) { .cd-draft-tool span:last-child { display: none; } }
+
+/* A canvas the reply made or changed (it's open beside the chat), and a message asked about part of one. */
+.cd-canvas-badge { background: color-mix(in srgb, var(--accent) 70%, #1f2937); font-size: 16px; }
+/* An artifact a reply made (message.artifacts): its kind's mark, Open, and Export with its own formats. */
+.cd-artifact-badge { font-size: 16px; background: color-mix(in srgb, var(--accent) 70%, #1f2937); }
+.cd-artifact[data-type="slides"] .cd-artifact-badge { background: #c2410c; }
+.cd-artifact[data-type="sheet"] .cd-artifact-badge { background: #15803d; }
+.cd-artifact[data-type="doc"] .cd-artifact-badge { background: #2563eb; }
+.cd-artifact[data-type="page"] .cd-artifact-badge { background: #334155; }
+.cd-artifact-badge > .codicon { font-size: 18px; color: #fff; }
+.cd-artifact-export { position: relative; display: inline-flex; }
+.cd-artifact-export-button { display: inline-flex; align-items: center; gap: 2px; }
+.cd-artifact-export-button > .codicon { font-size: 12px; }
+.cd-artifact-menu { position: absolute; top: calc(100% + var(--sp-1)); right: 0; z-index: 15; min-width: 210px; padding: var(--sp-1);
+  border: 1px solid var(--border-strong); border-radius: var(--r-lg); background: var(--surface); }
+
+.cd-artifact-menu-item { display: block; width: 100%; padding: var(--sp-2); border: 0; border-radius: var(--r-sm); background: transparent;
+  color: var(--text); text-align: left; white-space: nowrap; cursor: pointer; font: var(--w-reg) var(--t-sm)/1.2 var(--sans); }
+.cd-artifact-menu-item:hover, .cd-artifact-menu-item:focus-visible { background: var(--sel); color: var(--text-strong); outline: none; }
+@media (max-width: 420px) { .cd-artifact-menu { right: auto; left: 0; } }
+/* The Output chip asked for something this reply didn't make: a quiet line under it. */
+.cd-output-note { margin: var(--sp-2) 0 0; color: var(--muted); font: italic var(--w-reg) var(--t-xs)/1.45 var(--sans); }
+.cd-canvas[data-kind="code"] .cd-canvas-badge { background: #334155; }
+.cd-user-canvas { display: inline-flex; align-items: center; gap: 4px; align-self: flex-end; margin-bottom: 4px;
+  color: var(--muted); font-size: var(--t-sm); }
+
+/* Charts (chart.js): a card with the title, Data / Copy data / Save image, the SVG, a legend, and the numbers. */
+.cd-chart { margin: var(--sp-3) 0; padding: var(--sp-3) var(--sp-3) var(--sp-2); border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg); background: var(--surface); max-width: 720px; }
+.cd-chart-head { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.cd-chart-title { font-weight: var(--w-semi); color: var(--text-strong); overflow-wrap: anywhere; }
+.cd-chart-tools { display: flex; gap: var(--sp-1); margin-left: auto; flex: none; }
+.cd-chart-tool { padding: 2px 8px; border: 1px solid var(--border); border-radius: var(--r-md); background: transparent;
+  color: var(--text); font: var(--w-reg) var(--t-sm)/1.3 var(--sans); cursor: pointer; }
+.cd-chart-tool:hover, .cd-chart-tool[aria-pressed="true"] { background: var(--surface2); }
+.cd-chart-tool:focus-visible, .cd-chart-key:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 1px; }
+.cd-chart-area-box { position: relative; }
+.cd-chart-svg { display: block; width: 100%; height: auto; max-width: 100%; font: 11px var(--sans); }
+.cd-chart-grid { stroke: var(--border); stroke-width: 1; }
+.cd-chart-axis { stroke: var(--border-strong); stroke-width: 1; }
+.cd-chart-tick { fill: var(--muted); font-size: 11px; }
+.cd-chart-label { fill: var(--muted); font-size: 11px; font-weight: 600; }
+.cd-chart-total { fill: var(--text-strong); font-size: 18px; font-weight: 600; }
+.cd-chart-line { stroke-width: 2.25; fill: none; }
+.cd-chart-area { opacity: .18; stroke: none; }
+.cd-chart-mark { cursor: default; }
+.cd-chart-mark:hover { opacity: .8; }
+.cd-chart-c0 { fill: #3b82f6; stroke: #3b82f6; } .cd-chart-c1 { fill: #f59e0b; stroke: #f59e0b; }
+.cd-chart-c2 { fill: #10b981; stroke: #10b981; } .cd-chart-c3 { fill: #a855f7; stroke: #a855f7; }
+.cd-chart-c4 { fill: #ef4444; stroke: #ef4444; } .cd-chart-c5 { fill: #14b8a6; stroke: #14b8a6; }
+.cd-chart-c6 { fill: #ec4899; stroke: #ec4899; } .cd-chart-c7 { fill: #64748b; stroke: #64748b; }
+path.cd-chart-mark, rect.cd-chart-mark { stroke: none; }
+.cd-chart-line.cd-chart-c0, .cd-chart-line.cd-chart-c1, .cd-chart-line.cd-chart-c2, .cd-chart-line.cd-chart-c3,
+.cd-chart-line.cd-chart-c4, .cd-chart-line.cd-chart-c5, .cd-chart-line.cd-chart-c6, .cd-chart-line.cd-chart-c7 { fill: none; }
+.cd-chart-tip { position: absolute; pointer-events: none; padding: 4px 8px; border-radius: var(--r-md); white-space: nowrap;
+  background: var(--vscode-editorHoverWidget-background, var(--surface2)); color: var(--text);
+  border: 1px solid var(--vscode-editorHoverWidget-border, var(--border-strong)); font-size: var(--t-sm); z-index: 2; }
+.cd-chart-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: var(--sp-1); }
+.cd-chart-key { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px; border: 0; background: transparent;
+  color: var(--text); font-size: var(--t-sm); cursor: pointer; }
+.cd-chart-key:disabled { cursor: default; opacity: 1; }
+.cd-chart-key[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
+.cd-chart-swatch { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.cd-chart-table { margin-top: var(--sp-2); border-collapse: collapse; font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
+.cd-chart-table th, .cd-chart-table td { padding: 3px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+.cd-chart-table td.num { text-align: right; }
+.cd-chart-pending { margin: var(--sp-2) 0; color: var(--muted); font-style: italic; }
+.cd-chart-swatch.cd-chart-c0 { background: #3b82f6; }
+.cd-chart-swatch.cd-chart-c1 { background: #f59e0b; }
+.cd-chart-swatch.cd-chart-c2 { background: #10b981; }
+.cd-chart-swatch.cd-chart-c3 { background: #a855f7; }
+.cd-chart-swatch.cd-chart-c4 { background: #ef4444; }
+.cd-chart-swatch.cd-chart-c5 { background: #14b8a6; }
+.cd-chart-swatch.cd-chart-c6 { background: #ec4899; }
+.cd-chart-swatch.cd-chart-c7 { background: #64748b; }
+
+/* What a reply ran on the chat's spreadsheets: "Analyzed the data", opened to each query and its result. */
+.cd-analysis { margin: var(--sp-2) 0; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
+.cd-analysis-summary { display: flex; align-items: center; gap: 6px; padding: 6px 10px; cursor: pointer; color: var(--muted);
+  font-size: var(--t-sm); list-style: none; }
+.cd-analysis-summary::-webkit-details-marker { display: none; }
+.cd-analysis[open] .cd-analysis-summary { border-bottom: 1px solid var(--border); }
+.cd-analysis-item { padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.cd-analysis-item + .cd-analysis-item { border-top: 1px dashed var(--border); }
+.cd-analysis-sql { margin: 0; padding: 6px 8px; border-radius: var(--r-sm, 4px); background: var(--surface2); white-space: pre-wrap;
+  overflow-wrap: anywhere; font: var(--t-sm)/1.45 var(--mono); }
+.cd-analysis-table { border-collapse: collapse; font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
+.cd-analysis-table th, .cd-analysis-table td { padding: 2px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+.cd-analysis-table td.num { text-align: right; }
+.cd-analysis-error { color: var(--vscode-errorForeground, #f14c4c); font-size: var(--t-sm); }
+.cd-analysis-more { color: var(--muted); font-size: var(--t-sm); }
+
+/* An interactive answer: a card, as a file's is, for a widget that opens in its own locked-down tab; its page below. */
+.cd-widget { max-width: 560px; }
+/* Its Folio stands where a file's badge does, with no tile under it. */
+.cd-widget-badge { background: none; color: var(--muted); font-size: 16px; line-height: 0; }
+.cd-widget-badge [data-mark] { --size: 36px; }
+.cd-widget pre.code { margin: 6px 0 0; max-height: 360px; overflow: hidden; display: flex; flex-direction: column; }
+.cd-widget pre.code > code { overflow: auto; min-height: 0; }   /* the code scrolls, its corner keeps Copy */
+/* New replies and newly made widgets/Outputs appear once. Reopened history stays still. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  @keyframes cd-motion-arrive { from { opacity:.55; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }
+  #cd-log .cd-motion-arrive { animation:cd-motion-arrive .18s ease-out both; }
+}
+
+/* Maths (KaTeX): a display formula on its own line, centred, scrolled sideways when wider than the reply. */
+.md-math-display { display: block; margin: var(--sp-2) 0; text-align: center; overflow-x: auto; overflow-y: hidden; }
+.md-math .katex { font-size: 1.08em; }
+.md-math .katex-error { color: var(--vscode-errorForeground, #f14c4c); }
+
+/* Read-only while another window writes to this chat (Open here): the muted look is main.css's; an option's words too. */
+.cd-option:has(input[data-held="1"]) { color: var(--muted); cursor: default; }
+.cd-option:has(input[data-held="1"]):hover { background: transparent; }
+/* ChatDGC's mods above the message box (media/mods.js; main.css draws them). */
+.cd-foot .mod-strip { margin: 0 0 var(--sp-2); }
+/* D14: a chat's fallback model (its rows are the model picker's: media/shared/modelpicker.css). */
+/* While the fallback answers: the pill names it, in the red DGC uses when something isn't answering, with the word. */
+.cd-model-pill.on-fallback { background: var(--err-soft); color: var(--err-text); }
+.cd-model-pill.on-fallback .cd-model-name { color: var(--err-text); }
+.cd-model-pill.on-fallback .cd-model-chevron { color: var(--err-text); opacity: .7; }
+.cd-model-pill.on-fallback .cd-arc-track { stroke: color-mix(in srgb, var(--err) 35%, transparent); }
+.cd-model-pill.on-fallback .cd-arc-fill { stroke: var(--err-text); }
+.cd-fallback-word {
+  flex: none; margin: 0 2px; padding: 0 5px; border: 1px solid color-mix(in srgb, var(--err) 60%, transparent); border-radius: 999px;
+  font: var(--w-semi) 10px/14px var(--sans); color: var(--err-text);
+}
+.cd-fallback-line { margin: var(--sp-1) 0 0; font: var(--w-reg) var(--t-sm)/1.35 var(--sans); color: var(--muted); overflow-wrap: anywhere; }
+
+/* A chat's wake-ups, as Work's (media/chatdgc.js): in the tray's popover, each with its time, its reason and Cancel; and a
+   wake-up's own turn in the chat, a quiet line where a bubble would be. */
+.cd-wakes { padding-top: var(--sp-1); }
+.cd-wake-list { display: grid; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
+.cd-wake-row { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; min-height: 28px; }
+.cd-wake-when { flex: none; color: var(--text-strong); font: var(--w-semi) var(--t-sm)/1.45 var(--sans); font-variant-numeric: tabular-nums; }
+.cd-wake-why { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; color: var(--muted); font: var(--w-reg) var(--t-sm)/1.45 var(--sans); }
+.cd-wake-row .tray-note-act { flex: none; }
+.cd-msg.cd-wake { display: flex; flex-direction: row; align-items: flex-start; gap: var(--sp-2); color: var(--muted); font: var(--w-reg) var(--t-sm)/1.45 var(--sans); }
+.cd-msg.cd-wake > .codicon { flex: none; margin-top: 2px; font-size: 14px; }
+.cd-wake-words { min-width: 0; overflow-wrap: anywhere; }
+
+/* ---- DGC's one button, in ChatDGC (the definition: media/shared/tokens.css, "The button"). Its own buttons read it:
+   Continue, Save, Send and Open page (.cd-continue: the one filled button of a question, a form, a widget or a page
+   card; on a plugin's card it says a price too, so it is the wide one), a card's other answers (.cd-card-actions
+   button), and at the small size Retry under a message that did not send (.cd-retry) and a wake-up's own buttons
+   (.cd-wbtn). The cards ChatDGC shares with Work wear it from Work's stylesheet, which this page loads.
+   Left as they are: Send and the voice button in the prompt box, the sources chip under an answer, and a row's Open
+   that only shows when the row is pointed at. */
+.cd-card-actions button, .cd-continue { display: inline-block; flex: none; box-sizing: border-box; width: var(--btn-w); min-width: 0; max-width: 100%; height: var(--btn-h); min-height: 0; padding: 0 var(--btn-pad); border: 1px solid var(--btn-line); border-radius: var(--btn-r);
+  background: transparent; color: var(--btn-text); font-weight: var(--w-med, 500); line-height: calc(var(--btn-h) - 2px); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: none; transition: var(--btn-move); }
+.cd-card-actions .cd-continue { width: var(--btn-w-wide); }
+.cd-card-actions button:hover:not(:disabled), .cd-continue:hover:not(:disabled) { border-color: var(--btn-line-hover); background: var(--btn-wash); color: var(--btn-text); transform: var(--btn-up); transition-duration: var(--btn-in); }
+.cd-card-actions button:active:not(:disabled), .cd-continue:active:not(:disabled) { transform: var(--btn-down); transition-duration: var(--btn-press); }
+.cd-card-actions button:focus-visible, .cd-continue:focus-visible { outline: var(--btn-ring); outline-offset: 2px; }
+.cd-card-actions button:disabled, .cd-continue:disabled { opacity: .55; cursor: default; }
+.cd-card-actions button.primary, .cd-continue, .cd-card-actions button.primary:hover:not(:disabled), .cd-continue:hover:not(:disabled) { border-color: transparent; background: var(--btn-fill); color: var(--btn-on-fill); }
+.cd-card-actions button.primary:hover:not(:disabled), .cd-continue:hover:not(:disabled) { background: var(--btn-fill-hover); }
+.cd-wbtn, .cd-send-failed .cd-retry { display: inline-block; flex: none; box-sizing: border-box; width: var(--btn-w-sm); min-width: 0; max-width: 100%; height: var(--btn-h-sm); min-height: 0; padding: 0 var(--btn-pad-sm); border: 1px solid var(--btn-line); border-radius: var(--btn-r);
+  background: transparent; color: var(--btn-text); font-weight: var(--w-med, 500); line-height: calc(var(--btn-h-sm) - 2px); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: none; transition: var(--btn-move); }
+.cd-wbtn:hover:not(:disabled), .cd-send-failed .cd-retry:hover:not(:disabled) { border-color: var(--btn-line-hover); background: var(--btn-wash); color: var(--btn-text); transform: var(--btn-up); transition-duration: var(--btn-in); }
+.cd-wbtn:active:not(:disabled), .cd-send-failed .cd-retry:active:not(:disabled) { transform: var(--btn-down); transition-duration: var(--btn-press); }
+.cd-wbtn:focus-visible, .cd-send-failed .cd-retry:focus-visible { outline: var(--btn-ring); outline-offset: 2px; }
+.cd-wbtn:disabled, .cd-send-failed .cd-retry:disabled { opacity: .55; cursor: default; }
+.cd-research-actions .cd-continue { display: inline-block; }
+.cd-continue .codicon { vertical-align: -2px; margin-right: 3px; }
+@media (forced-colors: active) {
+  .cd-card-actions button, .cd-wbtn, .cd-send-failed .cd-retry { border-color: CanvasText; }
+  .cd-continue, .cd-card-actions button.primary { forced-color-adjust: none; border-color: ButtonText; background: ButtonText; color: ButtonFace; }
+}
+/* The narrowest side bar (live round 1, finding 28, 14 Nov): the line under an answer (its time, its buttons, its
+   model) takes a second line rather than running off the page. */
+@media (max-width: 260px) {
+  .cd-actions { flex-wrap: wrap; }
+  .cd-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

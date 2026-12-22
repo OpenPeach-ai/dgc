@@ -1,0 +1,44 @@
+{
+  "name": "@vibedgc/sdk",
+  "version": "0.10.0",
+  "description": "Embed the DGC coding harness in applications and CI",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./mods": {
+      "types": "./dist/mods.d.ts",
+      "import": "./dist/mods.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "prepack": "node scripts/build.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.3",
+    "typescript": "5.9.3"
+  },
+  "keywords": ["dgc", "agent", "sdk", "coding-agent"],
+  "homepage": "https://vibedgc.com/sdk/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/OpenPeach-ai/dgc.git",
+    "directory": "sdk/typescript"
+  },
+  "bugs": "https://github.com/OpenPeach-ai/dgc/issues",
+  "license": "Apache-2.0"
+}

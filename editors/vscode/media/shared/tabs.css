@@ -1,0 +1,107 @@
+/* The tabs at the top of DGC's side bar: Home, Work, Chat, Library, Pips, as names only (Pips alone with a picture: the
+   Core Pip's small face after its name; decided 15 Nov: "the header tabs don't need to show icon for library, only
+   Pips tab shows Core's face, not any other tab"), in one centred bar. A bar with the
+   button family's corner (--btn-r, as New and the search field under it; asked 13 Nov: it was a pill) on a soft gradient
+   of the side bar's own grey, with a hairline and a low shadow. The tab you are on has its name in DGC's purple, the
+   accent's text tone, with nothing behind it (decided 18 Nov: the soft purple glow it had went). Pointing at another tab only changes its name
+   from the quiet grey to the text colour (asked 13 Nov: it lit up, glowed and turned its name over): nothing glows,
+   turns, grows or slides.
+   Home shows how many things wait or are new. The five names, with the Pip's face, fit a 280 px side bar. Under 280 px each tab is an icon
+   alone (a house, a briefcase, speech bubbles, books: four line icons of one family, size and colour; Pips is the Core Pip's face), with Home's number on its icon's corner,
+   down to 170 px, the narrowest the editor makes a side bar. Tokens from tokens.css (--tabs-*, --btn-r); the page (media/main.js) answers clicks and keys. */
+.dgc-tabs { flex: none; container-type: inline-size; box-sizing: border-box; width: 100%; padding: 10px 0 6px; }
+.dgc-tabs[hidden] { display: none; }
+.dgc-tabs-bar {
+  position: relative; box-sizing: border-box; display: flex; align-items: stretch; gap: 2px; width: calc(100% - 2 * var(--sp-3)); max-width: 400px; margin: 0 auto; padding: 3px;
+  border-radius: var(--btn-r); background: var(--tabs-ground); box-shadow: var(--tabs-lift); overflow: hidden; isolation: isolate;
+}
+.dgc-tab {
+  position: relative; flex: 1 1 0; min-width: 0; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 30px; margin: 0; padding: 0 6px; border: 0; border-radius: max(2px, calc(var(--btn-r) - 3px)); background: transparent; color: var(--text-2);
+  font: var(--w-med) var(--t-sm)/1 var(--sans); letter-spacing: .01em; white-space: nowrap; cursor: pointer; outline: 0;
+  -webkit-tap-highlight-color: transparent; transition: color var(--dur-menu) var(--ease-out);
+}
+.dgc-tab[hidden] { display: none; }
+.dgc-tab:hover { color: var(--text); }
+.dgc-tab[aria-selected="true"] { color: var(--accent-text); }
+.dgc-tab:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: -1px; }
+/* The name. The bolder weight of the chosen tab is measured too (the unseen ::after), so choosing a tab never moves
+   its neighbours. (The classes are from when the name turned over under the pointer: .dgc-tab-flip holds the name,
+   .dgc-tab-front is the name.) */
+.dgc-tab-flip { display: inline-grid; }
+.dgc-tab-flip > span, .dgc-tab-flip::after { grid-area: 1 / 1; }
+.dgc-tab-flip::after { content: attr(data-label); height: 0; overflow: hidden; visibility: hidden; font-weight: var(--w-semi); }
+.dgc-tab-flip > span { display: block; padding: 4px 0; }
+.dgc-tab[aria-selected="true"] .dgc-tab-flip > span { font-weight: var(--w-semi); }
+/* The Pips tab wears the Core Pip's face after its name, as the header's Pips button does (asked 12 Nov night: it was
+   before it; media/main.js draws it with the plush renderer): the height of
+   the word's line, always there, so choosing a tab moves nothing. Empty (no renderer), it takes no room. */
+/* Core's face beside "Pips": its box centred on the line put its round body a pixel above the middle of the lowercase
+   letters (seen 19 Nov; measured: body centre 14.0 against the letters' 15-16). One pixel down sits it on them. */
+.dgc-tab-face { flex: none; display: block; width: 16px; height: 16px; line-height: 0; pointer-events: none; transform: translateY(1px); }
+.dgc-tab-face:empty { display: none; }
+.dgc-tab-face > * { width: 100%; height: 100%; }
+/* Home's number: what needs you. The text colour, never the accent (as the dock's number). */
+.dgc-tab-count {
+  flex: none; box-sizing: border-box; min-width: 16px; height: 16px; padding: 0 4.5px; border-radius: 8px; background: var(--text-strong); color: var(--bg);
+  font: var(--w-semi) 10px/16px var(--sans); font-variant-numeric: tabular-nums; letter-spacing: 0; text-align: center;
+}
+.dgc-tab-count[hidden] { display: none; }
+/* Only new things, nothing waiting for you: a quiet dot, no number (decided 16 Nov: the number is what needs you). */
+.dgc-tab-count[data-news-only] { min-width: 0; width: 6px; height: 6px; padding: 0; border-radius: 50%; background: color-mix(in srgb, var(--text) 55%, transparent); font-size: 0; }
+/* Each tab's icon (Home, Work, Chat, Library) is in the page beside its word, and is not drawn while the words fit. */
+.dgc-tab .dgc-tab-icon.codicon { display: none; }
+/* A narrow side bar. Since 15 Nov there are five tabs (Library is the fifth), and the five names with Home's number and
+   the Pip's face need about 250 px of bar. Under 370 px each tab is as wide as its name needs and they share what is
+   left, a little closer together. */
+@container (max-width: 369px) {
+  .dgc-tabs-bar { gap: 1px; }
+  .dgc-tab { flex: 1 1 auto; gap: 4px; padding: 0 3px; }
+}
+/* Under 280 px each tab is its icon alone (a house, a briefcase, speech bubbles, books; the Core Pip's face), in five
+   tabs of one width. Measured 15 Nov, pixel by pixel, with "99+" on Home (the widest case): the five names and the
+   face are whole and apart from 258 px up; the switch is at 280 px, where it was before the Library tab wore an icon
+   (it was 292 px while it did), which leaves room for a wider interface font. The switch is
+   on the tab bar's own width. The tab keeps its 30 px, so the bar is as tall as before and nothing moves. The word
+   stays in the page for a screen reader, in a 1 px box. Home's number sits on its icon's upper right corner and grows
+   to the right: "99+" at 170 px still ends before Work's icon. */
+@container (max-width: 279px) {
+  .dgc-tab { flex: 1 1 0; gap: 0; padding: 0; }
+  .dgc-tab .dgc-tab-icon.codicon { display: block; font-size: 16px; }
+  .dgc-tab-flip::after { content: none; }
+  .dgc-tab-flip > span { padding: 0; }
+  .dgc-tab-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .dgc-tab-count { position: absolute; z-index: 1; top: 2px; left: calc(50% + 2px); min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; font-size: 9.5px; line-height: 14px; }
+  .dgc-tab-count[data-news-only] { top: 4px; left: calc(50% + 6px); min-width: 0; width: 6px; height: 6px; padding: 0; border-radius: 50%; font-size: 0; }
+}
+/* The same icons from 280 px up where the words would be cut, in a font wider than the one the switch was measured in
+   (a Mac's own: "Home 99+" was cut up to 383 px, 28 Nov): media/main.js measures the bar with its words and marks it,
+   trying each tab as wide as its words first (snug, as under 370 px), then the icons. */
+.dgc-tabs[data-fit="snug"] .dgc-tabs-bar { gap: 1px; }
+.dgc-tabs[data-fit="snug"] .dgc-tab { flex: 1 1 auto; gap: 4px; padding: 0 3px; }
+.dgc-tabs[data-fit="icons"] .dgc-tab { flex: 1 1 0; gap: 0; padding: 0; }
+.dgc-tabs[data-fit="icons"] .dgc-tab .dgc-tab-icon.codicon { display: block; font-size: 16px; }
+.dgc-tabs[data-fit="icons"] .dgc-tab-flip::after { content: none; }
+.dgc-tabs[data-fit="icons"] .dgc-tab-flip > span { padding: 0; }
+.dgc-tabs[data-fit="icons"] .dgc-tab-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.dgc-tabs[data-fit="icons"] .dgc-tab-count { position: absolute; z-index: 1; top: 2px; left: calc(50% + 2px); min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; font-size: 9.5px; line-height: 14px; }
+.dgc-tabs[data-fit="icons"] .dgc-tab-count[data-news-only] { top: 4px; left: calc(50% + 6px); min-width: 0; width: 6px; height: 6px; padding: 0; border-radius: 50%; font-size: 0; }
+/* Five icon tabs are narrow (about 35 px at 200, 29 px at 170): Home's number starts at its icon's middle and is set a
+   little closer, so "99+" still ends 3 px or more before Work's icon. */
+@container (max-width: 239px) {
+  .dgc-tab-count { left: 50%; padding: 0 2px; font-size: 9px; }
+}
+/* Under 200 px the bar keeps 8 px from each edge. */
+@container (max-width: 199px) {
+  .dgc-tabs-bar { width: calc(100% - 2 * var(--sp-2)); }
+  .dgc-tab-count { left: calc(50% - 2px); }
+}
+/* Forced colours: the maintainer's Library books (on Home's Library button) are drawn in the text's own system colour, so the icon
+   never vanishes. */
+@media (forced-colors: active) {
+  span.library-iris > i:nth-child(n) { forced-color-adjust: none; background: CanvasText; box-shadow: none; }
+  span.library-iris > i:nth-child(n)::before, span.library-iris > i:nth-child(n)::after { content: none; }
+  .dgc-tabs-bar { border: 1px solid CanvasText; box-shadow: none; background: Canvas; }
+  .dgc-tab[aria-selected="true"] { color: HighlightText; background: Highlight; forced-color-adjust: none; }
+  .dgc-tab-count { background: CanvasText; color: Canvas; }
+}

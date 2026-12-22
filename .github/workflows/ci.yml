@@ -1,0 +1,201 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  public-tree:
+    name: Public product tree
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python scripts/check-public-content.py
+
+  python:
+    name: Python ${{ matrix.python }} · ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.10", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: python -m pip install -r requirements.lock
+      - run: python -m pip install --no-deps -e .
+      - run: python -m pip check
+      - run: python -m compileall -q dgc tests/run_tests.py
+      - run: python -m py_compile scripts/edit_micro.py scripts/gen_edit_corpus.py scripts/generate-sbom.py
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: matrix.os == 'macos-latest'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+      - name: Install the headless browser for macOS artifact isolation tests
+        if: matrix.os == 'macos-latest'
+        working-directory: editors/vscode
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/dgc-ms-playwright
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install chromium-headless-shell
+      - run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            export DGC_PYTHON="$(command -v python)"
+          fi
+          python tests/run_tests.py
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/dgc-ms-playwright
+
+  windows-smoke:
+    name: Windows import and CLI smoke
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: python -m pip install -r requirements.lock
+      - run: python -m pip install --no-deps -e .
+      - run: python -m compileall -q dgc
+      - run: python -m dgc --version
+
+  extension:
+    name: VS Code / Cursor extension
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: editors/vscode
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install the Python backend used by live panel tests
+        working-directory: .
+        run: |
+          python -m pip install -r requirements.lock
+          python -m pip install --no-deps -e .
+          python -m pip check
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+      - name: Install the browser the panel layout tests render in
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Install pinned VS Code extension host
+        shell: bash
+        run: test/install-pinned-vscode.sh "$RUNNER_TEMP/dgc-vscode-host"
+      - name: Build and validate both release VSIX flavors in the real extension host
+        shell: bash
+        env:
+          DGC_EXTENSION_OUT: ${{ runner.temp }}/dgc-extension-release
+          DGC_VSCODE_EXECUTABLE: ${{ runner.temp }}/dgc-vscode-host/code
+          DGC_EXPECT_VSCODE_VERSION: 1.107.1
+          DGC_REQUIRE_CHROMIUM: "1"
+          DGC_TEST_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: xvfb-run -a bash ../../scripts/release-extension.sh --build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dgc-extension-ci
+          path: ${{ runner.temp }}/dgc-extension-release/*
+
+  sdk:
+    name: SDK · built wheel · Python ${{ matrix.python }}
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.13"]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: sdk/typescript/package-lock.json
+      - name: Build and check the wheel, sdist and npm tarball
+        run: |
+          python -m pip install -r sdk/scripts/requirements-release.txt
+          python -m build sdk/python --outdir "$RUNNER_TEMP/sdk-dist"
+          python -m twine check --strict "$RUNNER_TEMP"/sdk-dist/*
+          (cd sdk/typescript && npm ci && npm pack --pack-destination "$RUNNER_TEMP/sdk-dist")
+          python sdk/scripts/check_dist.py "$RUNNER_TEMP/sdk-dist"
+      # A clean venv with the CLI and the SDK wheel installed the way users install them. No
+      # editable install: its .pth hook pre-imports modules and once hid a broken tool bridge.
+      - name: Install the CLI and the SDK wheel into a clean venv
+        run: |
+          python -m venv "$RUNNER_TEMP/app"
+          "$RUNNER_TEMP/app/bin/python" -m pip install -r requirements.lock
+          "$RUNNER_TEMP/app/bin/python" -m pip install --no-deps .
+          "$RUNNER_TEMP/app/bin/python" -m pip install --no-deps "$RUNNER_TEMP"/sdk-dist/dgc_sdk-*.whl
+          "$RUNNER_TEMP/app/bin/python" -m pip check
+          "$RUNNER_TEMP/app/bin/python" -m pip install -r sdk/scripts/requirements-release.txt
+      - name: SDK suites against the installed wheel (public API under mypy --strict)
+        env:
+          DGC_SDK_TEST_INSTALLED: "1"
+          DGC_REQUIRE_RELEASE_TOOLS: "1"
+        run: |
+          export DGC_PYTHON="$RUNNER_TEMP/app/bin/python"
+          cd "$RUNNER_TEMP"
+          "$DGC_PYTHON" "$GITHUB_WORKSPACE/tests/sdk_installed.py" \
+            "$GITHUB_WORKSPACE"/tests/test_dgc_sdk*.py "$GITHUB_WORKSPACE"/tests/test_sdk_*.py
+          "$DGC_PYTHON" -m mypy --strict "$GITHUB_WORKSPACE/tests/sdk_typing/public_api.py"
+      - name: TypeScript SDK from source and from its packed tarball
+        env:
+          DGC_REQUIRE_TS_PACKAGE: "1"
+        run: |
+          export DGC_PYTHON="$RUNNER_TEMP/app/bin/python"
+          node --experimental-strip-types --test tests/test_dgc_sdk_ts.mjs tests/test_dgc_sdk_ts_package.mjs
+
+  package:
+    name: Python package and release archive
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: python -m pip install -r sdk/scripts/requirements-release.txt
+      - run: python -m build
+      - run: python -m twine check dist/*
+      - run: DGC_ALLOW_DIRTY=1 bash scripts/build-release.sh
+      - run: (cd dist/release && sha256sum -c dgc.tar.gz.sha256)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dgc-release-candidate
+          path: |
+            dist/release/dgc.tar.gz
+            dist/release/dgc.tar.gz.sha256
+            dist/release/version.json
+            dist/release/provenance.json
+            dist/release/dgc.cdx.json

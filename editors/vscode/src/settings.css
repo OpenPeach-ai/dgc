@@ -1,0 +1,637 @@
+@import './settingsUsage.css';
+/* DGC Settings. The chat panel's own tokens (media/main.css: the same names, VS Code's theme variables, the same
+   fallbacks), so every page follows the VS Code theme, light and high contrast included. One quiet hierarchy: a
+   plain title, groups of rows in one border, one-line hints with detail behind "?", and one Save at the foot.
+   No colours of its own: lines, quiet words, corners and the one filled button are the shared tokens
+   (media/shared/tokens.css, the bundle's first stylesheet), so only a switch that is on is purple; focus is VS Code's
+   own. The 0.52 look: a 200px side menu of 30px rows that folds to icons, and a page that fills the width it has. */
+:root{
+  --fallback-bg:#1f1f1f;--fallback-side:#181818;--fallback-surface:#202021;--fallback-surface2:#29292B;
+  --fallback-border:#303032;--fallback-border-strong:#3A3A3D;--fallback-text:#D7D7DA;--fallback-text-strong:#F5F5F6;
+  --fallback-muted:#B2B2B6;
+  --bg:var(--vscode-editor-background,var(--fallback-bg));
+  --side:var(--vscode-sideBar-background,var(--fallback-side));
+  --surface:var(--vscode-editorWidget-background,var(--vscode-editor-background,var(--fallback-surface)));
+  --surface2:var(--vscode-input-background,var(--vscode-dropdown-background,var(--fallback-surface2)));
+  --line:var(--border);
+  --text:var(--vscode-foreground,var(--fallback-text));
+  --text-strong:var(--vscode-editor-foreground,var(--vscode-foreground,var(--fallback-text-strong)));
+  --muted:var(--vscode-descriptionForeground,var(--fallback-muted));
+  --hover:var(--vscode-list-hoverBackground,rgba(127,127,127,.12));
+  --sel:var(--surface2);
+  --sel-text:var(--vscode-list-inactiveSelectionForeground,var(--text));
+  --button2:var(--vscode-button-secondaryBackground,rgba(127,127,127,.18));
+  --button2-text:var(--vscode-button-secondaryForeground,var(--text));
+  --button2-hover:var(--vscode-button-secondaryHoverBackground,rgba(127,127,127,.28));
+    --good:#5BCB8B;--need:#D1902B;--need-text:#E0A24E;
+  --focus:var(--vscode-focusBorder,var(--accent));
+  --error:var(--vscode-errorForeground,#f48771);
+  --shadow:var(--vscode-widget-shadow,rgba(0,0,0,.36));
+  --sans:var(--vscode-font-family,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif);--mono:var(--vscode-editor-font-family,monospace);
+  --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--r-full:9999px;--t-xs:12px;--t-sm:13px;--t-xl:18px;
+  --w-reg:400;--w-med:500;--w-semi:600;--control:28px;--usage-input:#14a89a;--usage-output:#8b6cff;
+  color-scheme:dark;
+}
+/* The chosen menu row is the raised grey; on a light ground that grey is the page's own white, so it is a wash there. */
+body.vscode-light{color-scheme:light;--good:#1D7A44;--need:#A86A12;--need-text:#8F5600;--sel:color-mix(in srgb,var(--text) 8%,transparent)}
+*{box-sizing:border-box}html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--text);font:12px/1.5 var(--sans)}
+[hidden]{display:none!important}button,input,select,textarea{font:inherit;color:inherit}
+:is(button,a,input,select,textarea,summary,[tabindex]):focus-visible{outline:1px solid var(--focus);outline-offset:1px}
+button{cursor:pointer;border:0}button:disabled{opacity:.5;cursor:default}
+a{color:var(--link);text-underline-offset:3px}a:hover{color:var(--link);text-decoration-thickness:2px}
+code{font-family:var(--mono);font-size:11px;padding:1px 5px;border-radius:var(--r-code,4px);background:var(--code-chip, color-mix(in srgb, currentColor 10%, transparent))}
+svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---- The shell: labeled navigation, with a compact icon rail in narrow tabs ---- */
+.shell{display:flex;height:100vh;overflow:hidden}
+.sidebar{width:200px;flex:none;padding:12px;overflow:auto;background:var(--side);border-right:1px solid var(--border)}
+.nav-head{height:30px;display:flex;align-items:center;gap:8px;padding:0 1px;margin-bottom:8px;color:var(--muted);font-size:12px}
+.sidebar nav{display:grid;gap:1px}
+.sidebar nav button{display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 8px;border-radius:var(--r-lg);text-align:left;color:var(--text-2);background:transparent;font-size:12px;white-space:nowrap}
+.sidebar nav button svg{width:16px;height:16px;color:currentColor}
+.sidebar nav button:hover{background:var(--hover);color:var(--text)}
+.sidebar nav button.active{background:var(--sel);color:var(--text)}
+.sidebar .nav-divider{height:1px;background:var(--border);margin:8px 0}
+.icon-button{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;background:transparent;border-radius:var(--r-sm);color:var(--muted)}
+.icon-button:hover{background:var(--hover);color:var(--text)}
+/* Folded to icons: one 30px column in the same 12px gutter. */
+.collapsed .sidebar{width:54px}.collapsed .sidebar nav button{padding:0;justify-content:center}.collapsed .sidebar .nav-text,.collapsed .nav-head>span{display:none}
+/* The page fills the width it has: no column centred in it and no gutter kept for a scroll bar (0.52; it was a 760px
+   column beside both, an empty bar down the right at every width). Prose keeps a readable measure. */
+main{min-width:0;flex:1;overflow:auto;padding:12px 16px 0;background:var(--bg)}
+.page{padding-bottom:40px}
+
+/* ---- A page: a plain title, one line under it, "?" for the rest ---- */
+h1,h2,h3,p{overflow-wrap:anywhere}
+h1,h2{margin:0;padding:4px 0;font-size:16px;line-height:1.5;font-weight:500;color:var(--text-strong)}
+.sub{margin:6px 0 22px;color:var(--muted);font-size:12px;max-width:640px}
+.sub+.page-detail{margin:-14px 0 22px}
+.page-detail{display:block;color:var(--muted);font-size:12px;line-height:1.55;max-width:640px}
+.note,.set-note,.set-hint{font-size:12px;color:var(--muted)}.set-hint{display:block;font-weight:400}
+.set-group{font-weight:600;font-size:13px;margin:22px 0 8px;color:var(--text-strong)}.set-note{line-height:1.6}
+.group{margin:0 0 22px}
+.group>h3,h3.section{margin:0 0 8px;font-size:12px;font-weight:400;letter-spacing:0;color:var(--text-2)}
+h3.section{margin-top:22px}
+.group-note{margin:-4px 0 8px;font-size:12px;color:var(--muted)}
+.rows,.card{border:1px solid var(--border);border-radius:var(--r-2xl);background:var(--surface);margin:0 0 22px}
+.group>.rows{margin:0}
+.card{padding:0 14px}.card>h3{margin:12px 0 2px;font-size:12px;font-weight:500;color:var(--muted)}
+
+/* ---- A row: words on the left, the control on the right; a narrow tab puts the control underneath ---- */
+.field{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:10px 16px;border-top:1px solid var(--border)}
+.rows>.field:first-child,.rows>div:first-child>.field:first-child,.card>.field:first-of-type{border-top:0}
+.card>.field{padding-inline:0}
+.field>span:first-child,.field>.words{flex:1;min-width:0}
+.name-line{display:flex;align-items:center;gap:6px;min-width:0}
+.field .name{font-size:12px;font-weight:500;color:var(--text)}
+.field .hint{display:block;margin-top:2px;color:var(--muted);font-size:12px}
+.field .detail{display:block;margin-top:6px;color:var(--muted);font-size:12px;line-height:1.55}
+.info{display:inline-flex;align-items:center;justify-content:center;flex:none;width:16px;height:16px;padding:0;border:1px solid var(--border-strong);border-radius:50%;background:transparent;color:var(--muted);font-size:10px;font-weight:600;line-height:1}
+.info:hover,.info[aria-expanded=true]{background:var(--sel);color:var(--text)}
+.sub .info{margin-left:6px;vertical-align:1px}
+input,select,textarea{min-width:0;height:var(--control);padding:0 8px;border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--surface2);color:var(--text)}
+textarea{height:auto;padding:7px 8px}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:.85}
+:is(input,select,textarea):focus{border-color:var(--focus)}
+input[type=password]{font-family:var(--mono)}
+.field>input,.field>select,.field>.model-box,.field>.host-control,.field>.search-key-control,.field>.wait-control,.field>.ctx-combo{width:300px;max-width:50%;flex:none}
+.field .switch{max-width:none}
+.field:has(>textarea){flex-direction:column;align-items:stretch;gap:8px}.field>textarea{width:100%;min-height:84px;resize:vertical;line-height:1.5}
+.field.is-off .name{color:var(--muted)}
+
+/* ---- Buttons and switches ---- */
+.save,.install,.secondary,.fbtn,.link{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--control);padding:0 12px;border-radius: var(--btn-r, 6px);font-size:12px;font-weight:500;white-space:nowrap}
+.secondary,.install,.fbtn{background:var(--button2);color:var(--button2-text)}.secondary:hover,.install:hover,.fbtn:hover{background:var(--button2-hover)}
+.save{min-width:72px;background:var(--solid);color:var(--on-solid)}.save:hover{background:var(--solid-hover)}
+.link{min-height:0;padding:2px 0;background:transparent;color:var(--link);text-decoration:underline}
+.danger{color:var(--error)}.secondary.danger:hover{background:color-mix(in srgb,var(--error) 14%,transparent)}
+.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.switch{width:36px;height:20px;border-radius:20px;background:color-mix(in srgb,var(--text) 28%,transparent);position:relative;flex:none;padding:0}
+.switch i{position:absolute;width:16px;height:16px;left:2px;top:2px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .12s ease}
+.switch.on{background:var(--accent-fill)}.switch.on i{transform:translateX(16px)}
+
+/* ---- One Save at the foot of every settings page: it covers every page, and says which have changes ---- */
+.save-bar{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;gap:10px;margin:8px 0 0;padding:12px 0 16px;border-top:1px solid var(--border);background:var(--bg)}
+.save-status{color:var(--muted);font-size:12px}
+
+/* ---- Detail one click away: a quiet summary line, rows below when open ---- */
+details.more{border-top:1px solid var(--border)}.group-more details.more{border-top:0}
+details.more>summary{display:flex;align-items:center;gap:8px;padding:11px 14px;list-style:none;cursor:pointer;color:var(--muted);font-size:12px}
+details.more>summary::-webkit-details-marker{display:none}
+/* What link previews read today: one quiet row per site. */
+.sent-list{margin:0;padding:0 14px 12px 27px;list-style:none;display:grid;gap:4px;color:var(--muted);font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.sent-list .sent-none{color:var(--faint,var(--muted))}
+details.more>summary::before{content:"";width:5px;height:5px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .12s ease}
+details.more[open]>summary::before{transform:rotate(45deg)}
+details.more>summary:hover{color:var(--text)}
+/* This form sits inside the Saved providers card; a second inset border shifts its controls by 1px. */
+details.more[data-more="saved-providers"]>.rows{border-inline:0;border-bottom:0;border-radius:0;margin:0}
+.host-control{display:flex;gap:6px;flex:none}.host-control input{flex:1;min-width:0}.host-control select{flex:none;width:86px}
+.wait-control{display:flex;gap:6px;flex:none}.wait-control select{flex:1;min-width:0}.wait-control input{flex:none;width:96px}.wait-control input[hidden]{display:none}
+.field>.search-key-control{display:flex;align-items:center;gap:8px}.field>.search-key-control input{flex:1;min-width:0}
+
+/* ---- Lists of things: plugins, memories, voice models, sessions ---- */
+.chips{display:flex;gap:4px;margin:0 0 12px}
+.chips button{border-radius: var(--btn-r, 6px);background:transparent;color:var(--muted);padding:5px 12px}
+.chips button:hover{background:var(--hover);color:var(--text)}.chips button.on{background:var(--sel);color:var(--sel-text)}
+.list-toolbar{display:flex;gap:12px;align-items:center;margin:0 0 10px}.search{flex:1;max-width:340px}
+.row{position:relative;display:flex;align-items:center;gap:14px;border-top:1px solid var(--border);padding:12px 0;min-width:0}
+.card>.row:first-child,.card>h3+.row,.card>p+.row,.listing>.row:first-child,.card>form.row:first-child{border-top:0}
+.listing>.row{padding-inline:14px}
+.listing{border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface)}
+.listing:empty{display:none}
+.row-open{display:flex;align-items:center;gap:14px;flex:1;min-width:0;padding:0;border:0;background:transparent;text-align:left;color:inherit}
+.row-open:after{content:'';position:absolute;inset:0;z-index:0}.row-open:hover strong{color:var(--text-strong);text-decoration:underline;text-underline-offset:3px}
+.row>.switch,.row>.install,.row>.actions{position:relative;z-index:1;flex:none}
+.logo,.mark{width:36px;height:36px;border-radius:9px;object-fit:contain;flex:none}
+.mark{display:flex;align-items:center;justify-content:center;background:var(--surface2);color:var(--muted);border:1px solid var(--border)}
+.copy{flex:1;min-width:0}.copy strong{display:block;font-size:13px;font-weight:500;color:var(--text)}
+.copy .summary{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.copy .description{display:block;color:var(--muted);font-size:12px;margin-top:4px;line-height:1.55}
+.row.stuck .copy .summary{white-space:normal;overflow-wrap:anywhere}
+.status{color:var(--muted);font-size:12px}
+.status.connected{color:var(--text)}.status.connected::before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:var(--good);vertical-align:1px}
+.empty{padding:22px 14px;color:var(--muted);font-size:13px}
+.crumbs{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;margin:0 0 20px}
+.crumbs button{background:transparent;color:var(--link);padding:0}.crumbs button:hover{text-decoration:underline}
+.hero{display:flex;align-items:center;gap:16px;margin-bottom:18px}.hero .logo,.hero .mark{width:64px;height:64px;border-radius:14px}
+.hero .copy h1,.hero .copy h2{margin-bottom:4px}.hero .sub{margin:0}.hero .actions{margin-left:auto}
+.long-description{font-size:12px;line-height:1.7;color:var(--text);white-space:pre-line}
+.examples{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0}
+.example{padding:14px;border:1px solid var(--border);border-radius:var(--r-md);min-height:84px;background:var(--surface);font-size:12px;line-height:1.5}
+.meta{display:grid;grid-template-columns:120px minmax(0,1fr);row-gap:10px;column-gap:20px;font-size:12px}
+.meta dt{color:var(--muted)}.meta dd{margin:0;color:var(--text);overflow-wrap:anywhere}
+.banner{display:flex;align-items:center;gap:14px;border:1px solid var(--border);border-radius:var(--r-md);padding:10px 14px;margin-bottom:20px;background:var(--surface)}
+.banner p{flex:1;margin:0;font-size:12px}.banner .actions{flex:none}
+.banner.error,.error.banner{color:var(--text);border-color:color-mix(in srgb,var(--error) 45%,var(--border));background:color-mix(in srgb,var(--error) 8%,var(--bg))}
+.banner.danger-confirm{border-color:color-mix(in srgb,var(--error) 45%,var(--border))}
+.error-message{color:var(--error)}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 8px}.section-head h3{margin:0}
+.mcp-form{display:grid;gap:16px}.mcp-form label{display:grid;gap:6px}.mcp-form textarea{min-height:76px;resize:vertical}
+.mcp-form .check{display:flex;align-items:center}.mcp-form .check input{width:auto}
+.mcp-form>label>.note,.mcp-form legend .note{font-weight:400}
+.usage-section>label{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:12px}
+.usage-section>label .set-hint{flex:1 1 160px}.usage-section select{min-width:110px}.usage-table th,.usage-table td{padding:12px 10px}
+.skill-description{display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.usage-clip{max-width:220px}
+
+/* ---- Plugins ---- */
+.page-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.page-heading>.actions{padding-top:0}.page-heading .sub{margin-bottom:20px}
+.notice{padding:10px 12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);color:var(--text);font-size:12px}
+.add-wrap{position:relative}
+.add-menu{position:absolute;right:0;top:calc(100% + 6px);width:185px;z-index:4;border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--vscode-menu-background,var(--surface));color:var(--vscode-menu-foreground,var(--text));padding:4px;}
+.add-menu.from-left{right:auto;left:0}
+.add-menu button{display:block;padding:7px 10px;text-align:left;width:100%;border-radius:5px;background:none}
+.add-menu button:hover,.add-menu button:focus{background:var(--vscode-menu-selectionBackground,var(--hover));color:var(--vscode-menu-selectionForeground,var(--text))}
+.directory-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.directory-toolbar .search{max-width:none;flex:1}
+.directory-status .note{margin:10px 0 0}
+.directory-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.directory-card{display:flex;flex-direction:column;min-width:0;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);padding:14px}
+.directory-open{display:grid;grid-template-columns:36px minmax(0,1fr);gap:2px 12px;background:none;text-align:left;width:100%;padding:0;color:inherit}
+.directory-open .logo,.directory-open .mark{grid-row:1/3}.directory-open strong{font-size:13px;font-weight:500}
+.directory-open>span:last-child{font-size:12px;line-height:1.55;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.directory-open:hover strong{text-decoration:underline;text-underline-offset:3px}
+.directory-card-footer{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:auto;padding-top:12px}
+.directory-card-footer .status{font-size:12px}.directory-card .note{margin-bottom:0}
+.retired-plugins{border-top:1px solid var(--border);margin-top:24px;padding-top:16px}.retired-plugins>summary{cursor:pointer;color:var(--muted);font-size:12px}
+.plugin-connections{margin:24px 0}
+/* A plugin's page: what it may do without asking. The choice sits at the row's end; narrow, under its words. */
+.plugin-level{margin:24px 0}.plugin-level .row>select{position:relative;z-index:1;flex:none;width:auto;max-width:min(270px,48%)}
+.plugin-level .row label{cursor:default}.plugin-level .copy{flex:1;min-width:0}.plugin-level>.note,.plugin-level>.error-message{margin:8px 0 0}
+@media(max-width:480px){.plugin-level .row{flex-wrap:wrap}.plugin-level .row>select{max-width:100%}}
+.plate-dark{background:#262626;padding:7px;border-radius:10px}.plate-light{background:#fff;padding:5px;border-radius:10px}
+
+/* ---- Dialogs: install review, marketplaces, connectors ---- */
+.plugin-dialog{padding:0;width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 36px);background:var(--vscode-editorWidget-background,var(--surface));color:var(--text);font:12px/1.5 var(--sans)}
+
+.dialog-heading,.dialog-footer{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;gap:12px}
+.dialog-heading h2{font-size:16px;font-weight:600}
+.dialog-body{padding:0 18px 14px;overflow:auto;max-height:calc(100vh - 185px)}
+.dialog-footer{border-top:1px solid var(--border);justify-content:flex-end}
+.dialog-body>p:first-child{margin-top:0}.dialog-body h3{margin:18px 0 8px;font-size:13px}
+.review-choice{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--border)}
+.review-choice input{width:16px;min-width:16px;height:16px;padding:0;flex:none;margin-top:2px;accent-color:var(--accent-fill)}.review-choice>span{min-width:0}
+.review-choice span span,.review-skill span{display:block;color:var(--muted);overflow-wrap:anywhere;margin-top:3px}.review-skill{padding:8px 0}
+.dialog-body form{display:grid;gap:12px;margin:14px 0}.dialog-body form label{display:grid;gap:6px}
+.dialog-body input,.dialog-body textarea{max-width:100%}.dialog-body textarea{min-height:72px;resize:vertical}.dialog-body form>.save{justify-self:start}
+.dialog-body .banner{margin-bottom:12px}
+.market-row{border-top:1px solid var(--border);padding:10px 0;display:grid;gap:6px}.market-row .note{overflow-wrap:anywhere}
+.dialog-status{padding:10px 0}.dialog-body a{overflow-wrap:anywhere}
+.review-section{border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:10px 0;margin:16px 0}.review-section summary{cursor:pointer;font-weight:500}
+.connection-dialog{width:min(490px,calc(100vw - 32px));background:radial-gradient(ellipse 85% 32% at 100% 0%,color-mix(in srgb,var(--accent-fill) 14%,transparent) 0%,transparent 100%),var(--vscode-editorWidget-background,var(--surface));border-radius:18px;overflow:auto}
+.connection-dialog .dialog-heading{height:44px;padding:10px 16px;justify-content:flex-end}
+.connection-dialog .dialog-heading h2{display:none}
+.connection-dialog .dialog-body{padding:0 32px;max-height:none;overflow:visible}
+.connection-dialog .own-app-steps{margin:4px 0 14px;padding-left:20px;display:grid;gap:8px;line-height:1.45}
+.connection-dialog .redirect-copy{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px}
+.connection-dialog .redirect-copy code,.connection-dialog .own-app-scopes code{user-select:all;word-break:break-all}
+.connection-dialog .own-app-scopes{display:flex;flex-wrap:wrap;gap:4px 6px;margin:4px 0}
+.connection-art{display:flex;justify-content:center;align-items:center;gap:16px;margin:6px 0 22px}
+.connection-tile{display:grid;place-items:center;width:72px;height:72px;border:1px solid var(--border);border-radius:18px;background:var(--surface2)}
+.connection-tile img{object-fit:contain}
+.connection-dots{display:flex;gap:5px}.connection-dots i{width:6px;height:6px;border-radius:50%;background:var(--muted)}
+.connection-dialog :is(#google-title,.connection-title){font-size:21px;font-weight:600;line-height:1.2;letter-spacing:-.3px;text-align:center;margin:0;text-wrap:balance;color:var(--text-strong)}
+.google-intro{font-size:13px;text-align:center;color:var(--muted);margin:10px 0 22px}
+.google-choice{display:flex;align-items:center;gap:13px;padding:12px 0;border-bottom:1px solid var(--border);font-size:13px;cursor:pointer}
+.google-choice:last-child{border-bottom:0}.service-tile{display:grid;place-items:center;width:40px;height:40px;flex:none;border:1px solid var(--border);border-radius:11px}.service-tile img{object-fit:contain}
+.google-choice input{appearance:none;flex:none;width:34px;height:20px;min-width:34px;margin:0 0 0 auto;padding:0;background:var(--border-strong);border:0;border-radius:20px;cursor:pointer;position:relative}
+.google-choice input:before{content:'';position:absolute;width:16px;height:16px;border-radius:50%;left:2px;top:2px;background:#fff;transition:transform .12s ease}.google-choice input:checked{background:var(--accent-fill)}.google-choice input:checked:before{transform:translateX(14px)}
+.account-choices{border:0;margin:12px 0 0;padding:0;min-width:0}.account-choices legend{padding:0 0 6px;font-size:12px;color:var(--muted)}.account-choice{display:flex;align-items:center;gap:12px;padding:8px 0;cursor:pointer}.account-choice input{flex:none;margin:0}
+.google-app{display:flex;flex-direction:column;gap:2px;min-width:0}.google-scopes{color:var(--muted);font-size:11px;line-height:1.4}.google-permissions{margin:2px 0 8px;padding-left:18px}.google-permissions li{margin:2px 0}
+.google-setup{margin:16px 0 0;padding:12px 14px;border:1px solid var(--border);border-radius:10px;color:var(--muted);font-size:11px;line-height:1.6}.google-setup strong{font-weight:500;color:var(--text)}.google-setup p{margin:4px 0}.google-setup summary{cursor:pointer;color:var(--text);margin-top:6px}
+.connection-dialog .dialog-footer{padding:18px 32px 22px;border:0;flex-direction:column;gap:10px}.connection-dialog .dialog-footer .save{width:100%;border-radius:30px;min-height:40px;font-size:13px}
+.connection-dialog #dialog-cancel{background:transparent;color:var(--muted)}
+.connection-dialog[open]{display:flex;flex-direction:column;overflow:hidden}.connection-dialog .dialog-heading,.connection-dialog .dialog-footer{flex-shrink:0}.connection-dialog .dialog-body{min-height:0;overflow-y:auto}
+.connection-intro{font-size:13px;text-align:center;color:var(--muted);margin:14px 0 22px}.connection-title{margin-bottom:18px!important}
+.connection-requirement{margin:16px 0;padding:12px 14px;border:1px solid color-mix(in srgb,var(--need) 45%,var(--border));border-radius:10px;background:color-mix(in srgb,var(--need) 7%,var(--bg));color:var(--muted);font-size:12px;line-height:1.6}
+.connection-requirement strong{color:var(--text);font-weight:500}.connection-requirement p{margin:6px 0}.connection-requirement summary{cursor:pointer;margin-top:8px;color:var(--text)}
+.connection-dialog .banner{overflow-wrap:anywhere;margin-top:16px}.connection-dialog .dialog-footer .save:disabled{opacity:.6}
+.connection-dialog .review-choice input{width:16px;min-width:16px;height:16px;padding:0;flex:none}
+@media(max-width:520px){.connection-dialog .dialog-body,.connection-dialog .dialog-footer{padding-inline:20px}.connection-dialog :is(#google-title,.connection-title){font-size:19px}}
+@media(max-height:760px){.connection-dialog .dialog-heading{height:36px}.connection-dialog .connection-art{margin:0 0 16px}.connection-dialog .connection-tile{width:60px;height:60px;border-radius:15px}.connection-dialog .connection-tile img{max-width:42px;max-height:42px}.connection-dialog .google-intro{margin-bottom:14px}.connection-dialog .google-choice{padding:9px 0}.connection-dialog .google-setup{margin-top:12px}.connection-dialog .dialog-footer{padding-bottom:14px}}
+@media(forced-colors:active){.google-choice input{appearance:auto}.google-choice input:before{display:none}}
+.connector-panel{margin:18px 0 24px;padding:16px 18px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface)}
+.connector-heading{display:flex;align-items:center;gap:14px}.connector-heading h3{margin:0}.connector-heading p{margin:4px 0 0;color:var(--muted);font-size:12px}.connector-panel .note{font-size:12px;line-height:1.6}
+/* Your own OAuth app on a remote MCP server: client id, secret and the fixed callback port. */
+.oauth-app{display:grid;gap:12px;border:1px solid var(--border);border-radius:var(--r-md);padding:12px 14px;margin:0}.oauth-app legend{padding:0 6px;font-weight:500}.oauth-app legend .note{display:block;font-weight:400;margin-top:2px}
+.mcp-advanced{border:1px solid var(--border);border-radius:var(--r-md)}.mcp-advanced>summary{padding:10px 14px}.mcp-advanced[open]>.mcp-advanced-body{display:grid;gap:14px;padding:4px 14px 14px}
+.danger-zone{margin-top:8px;padding-top:14px;border-top:1px solid var(--border)}.danger-zone h3{margin:0 0 4px;font-size:13px}.danger-zone .note{margin:0 0 10px}
+
+/* ---- Memory, Voice ---- */
+.memory-facts .row{gap:12px}.memory-edit input,.memory-add input{flex:1;min-width:0}.memory-add{border-bottom:0}
+.memory-danger{color:var(--error)}
+.memory-history>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px}.memory-history>summary::-webkit-details-marker{display:none}
+.memory-history>summary::before{content:'';width:5px;height:5px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(-45deg)}
+.memory-history[open]>summary::before{transform:rotate(45deg)}.memory-history>summary h3{display:inline;margin:0}
+.memory-change.undone strong{opacity:.6;text-decoration:line-through}
+.voice-model .copy .summary{white-space:normal}.voice-model .actions{justify-content:flex-end}
+.voice-in-use{padding:4px 10px;border-radius:999px;background:var(--sel);color:var(--sel-text);font-size:12px;font-weight:500}
+.voice-installing{display:grid;grid-template-columns:150px auto auto;align-items:center;gap:10px}
+.voice-progress{height:6px;border-radius:999px;background:var(--border);overflow:hidden}.voice-progress span{display:block;height:100%;border-radius:inherit;background:var(--accent-fill);transition:width .25s ease}
+.voice-said{color:var(--muted);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* A plugin's key field on its page (GitHub's token): the field and its Save/Remove in a row of their own. */
+.plugin-key .key-form{gap:12px;margin-top:12px}.plugin-key .key-form .actions{display:flex;gap:8px}.plugin-key .key-where{margin:10px 0 6px}.plugin-key .key-saved{margin-left:auto}.plugin-key .key-error,.plugin-key .key-note{margin:12px 0 0}.plugin-key code{overflow-wrap:anywhere}
+.plugin-key .key-sign-in{margin:12px 0}.sign-in-scopes{border:1px solid var(--border);border-radius:10px;padding:4px 14px 2px;margin:12px 0 0;min-width:0}.sign-in-scopes legend{padding:0 6px;font-weight:500;font-size:13px}.sign-in-scopes>.note{margin:6px 0 2px}.sign-in-scopes .review-choice{padding:8px 0;gap:10px}.sign-in-scopes .review-choice strong{display:inline;font-weight:500}.sign-in-scopes .review-choice span span{margin-top:1px}.sign-in-scopes .review-choice:last-child{border-bottom:0}.sign-in-scopes .review-choice.always{opacity:.85}.sign-in-scopes .review-choice input{width:16px;min-width:16px;height:16px;padding:0;flex:none}.sign-in-scopes code{font-size:11px;color:var(--muted);margin-left:8px}
+.scope-tag{display:inline-block;margin-left:8px;padding:0 7px;border-radius:999px;background:var(--sel);color:var(--muted);font-size:11px;font-style:normal;font-weight:400}.scope-tag.asked{background:color-mix(in srgb,var(--need) 18%,transparent);color:var(--need-text)}
+.plugin-key .scope-summary{margin:12px 0 0}.plugin-key .scope-change,.plugin-key .scope-note{margin:8px 0 0}
+.banner .signin-code{font-size:14px;letter-spacing:.08em;user-select:all;padding:1px 6px;border-radius:var(--r-code,4px);background:var(--code-chip, color-mix(in srgb, currentColor 10%, transparent))}
+
+/* ---- A Model box: the models at its card's own host in a list under the box; any name can still be typed ---- */
+.field>.model-box,.model-choice>.model-box{position:relative;display:flex;align-items:center}
+/* Sub-agents' Model: its provider over the model box, one row, the same width as every other control. */
+.field>.model-choice{display:flex;flex-direction:column;gap:6px;width:300px;max-width:50%;flex:none}.model-choice>select,.model-choice>input{width:100%}
+.model-box input{width:100%;padding-right:30px}
+.model-box-open{position:absolute;right:3px;top:50%;transform:translateY(-50%);width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;padding:0;border-radius:5px;background:transparent;color:var(--muted)}
+.model-box-open:hover{background:var(--vscode-toolbar-hoverBackground,var(--hover));color:var(--text)}.model-box-open svg{width:14px;height:14px}
+.model-box-list{position:absolute;z-index:5;top:calc(100% + 4px);right:0;min-width:100%;width:max-content;max-width:min(360px,calc(100vw - 32px));max-height:260px;overflow:auto;margin:0;padding:4px;list-style:none;border:1px solid var(--vscode-widget-border,var(--border-strong));border-radius:var(--r-md);background:var(--vscode-editorWidget-background,var(--surface));}
+.model-box-list [role=option]{padding:6px 8px;border-radius:5px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.model-box-list [role=option]:hover{background:var(--hover)}
+.model-box-list [role=option].active{background:var(--vscode-list-activeSelectionBackground,var(--sel));color:var(--vscode-list-activeSelectionForeground,var(--text))}
+.model-box-list [aria-selected=true]{color:var(--text-strong);font-weight:500}
+.model-box-list [aria-selected=true]::after{content:"\2713";float:right;margin-left:14px;color:var(--muted)}
+.model-box-note{padding:6px 8px;color:var(--muted);white-space:normal}
+.field .model-box-status{color:var(--error)}
+
+/* ---- Narrow tabs ---- */
+@media(max-width:860px){.examples{grid-template-columns:1fr}.example{min-height:0}.hero{flex-wrap:wrap}.hero .actions{margin-left:0}.page-heading{flex-wrap:wrap}.page-heading>.actions{margin-bottom:16px}.directory-grid{grid-template-columns:1fr}.directory-toolbar .search{flex-basis:100%}}
+/* Narrow tabs keep every page reachable. A half-width tab (520 to 620 px) keeps each section's name beside its icon,
+   in a slimmer list (user test 2, S5: twelve icons with no words, each clicked to find Models); under 520 px there is
+   room for the icons alone (a page such as Token usage needs the width), each named on hover. Rows put controls under their words. */
+@media(max-width:620px){
+  .sidebar{width:150px;padding:10px 8px}
+  .sidebar nav button{padding:0 6px;gap:7px}
+  .sidebar .nav-head{display:none}
+  .sidebar .nav-text{overflow:hidden;text-overflow:ellipsis}
+  /* (Folded to icons by the reader: it stays folded.) */
+  .collapsed .sidebar{width:54px;padding:12px}.collapsed .sidebar nav button{padding:0;justify-content:center}
+  main{padding:10px 12px 0}
+  .field{flex-wrap:wrap;gap:8px}.field>span:first-child,.field>.words{flex-basis:100%}
+  .field>input,.field>select,.field>.model-box,.field>.host-control,.field>.search-key-control,.field>.wait-control,.field>.ctx-combo{width:100%;max-width:none}
+  .field:has(>.switch){flex-wrap:nowrap}.field:has(>.switch)>.words{flex-basis:auto}
+  .card{padding-inline:12px}.row{gap:10px}.row-open{gap:10px}.banner{flex-wrap:wrap}
+  .meta{grid-template-columns:92px minmax(0,1fr);gap:10px}.hero{gap:12px}.hero .copy{min-width:150px}
+  .list-toolbar{flex-wrap:wrap}.list-toolbar input{width:100%;max-width:none}.usage-clip{max-width:140px}
+  .model-box-list{left:0;right:auto}
+  .field>.model-choice{width:100%;max-width:none}
+  .voice-model{flex-wrap:wrap}.voice-model .actions{width:100%;justify-content:flex-start}
+  .voice-installing{grid-template-columns:1fr auto}.voice-installing .voice-said{grid-column:1/-1;grid-row:2}
+}
+@media(max-width:519px){
+  .sidebar,.collapsed .sidebar{width:54px;padding:12px}
+  .sidebar nav button,.collapsed .sidebar nav button{padding:0;justify-content:center}
+  .sidebar .nav-text,.collapsed .sidebar .nav-text{display:none}
+}
+/* ---- Dev Mode: a warning shown once, and a group of limits (each a name, its cost, today's default, a number box) ---- */
+.dev-control{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex:none}
+.dev-control input{width:112px}.dev-control input::placeholder{opacity:1}
+.dev-today{color:var(--muted);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dev-error{display:block;margin-top:4px;color:var(--dev-error);font-size:12px}.dev-error:empty{display:none}
+.dev-limit input[aria-invalid=true]{border-color:var(--dev-error)}
+.dev-reset{min-height:0}
+/* The theme's error red as words: 4.5:1 on either ground (VS Code's own #f85149 is 3.5:1 on white). */
+:root{--dev-error:#FF8A80}body.vscode-light{--dev-error:#B3261E}
+body:is(.vscode-high-contrast,.vscode-high-contrast-light){--dev-error:var(--vscode-errorForeground,currentColor)}
+.dev-warning{display:flex;align-items:flex-start;gap:12px;margin:0 0 22px;padding:12px 16px;border:1px solid color-mix(in srgb,var(--need) 45%,var(--border));border-radius:var(--r-2xl);background:color-mix(in srgb,var(--need) 7%,var(--bg))}
+.dev-warning svg{margin-top:1px;color:var(--need-text)}
+.dev-warning-body{flex:1;min-width:0}
+.dev-warning-title{display:block;font-size:12px;font-weight:500;color:var(--text-strong)}
+.dev-warning-words{display:block;margin-top:2px;color:var(--muted-firm,var(--muted));font-size:12px;line-height:1.55;max-width:640px}
+.dev-warning .secondary{flex:none;align-self:center}
+.dev-warning-tools{display:flex;align-items:flex-start;gap:8px;margin-top:10px;color:var(--text-strong);font-size:12px;line-height:1.45;cursor:pointer;max-width:640px}
+.dev-warning-tools input{flex:none;width:14px;height:14px;margin:1.5px 0 0;border-radius:3px}
+.dev-warning-tools span{min-width:0;overflow-wrap:anywhere}
+@media(max-width:620px){
+  .dev-control{width:100%;justify-content:space-between}
+  .dev-warning{flex-wrap:wrap}.dev-warning-body{flex-basis:calc(100% - 30px)}.dev-warning .secondary{margin-left:30px}
+  .dev-reset{flex-wrap:wrap}
+}
+/* A very narrow tab: rows with buttons wrap them under their words. (VS Code's own 20px webview gutter is undone at
+   every width, on html,body above: 17 Nov, it showed as a band left of the menu in a wide tab.) */
+@media(max-width:480px){
+  .card{padding-inline:10px}
+  .field:has(>.switch){flex-wrap:wrap}.field:has(>.switch)>.words{flex:1 1 150px}
+  :where(.row){flex-wrap:wrap}:where(.row)>.copy:first-child,:where(.row)>.row-open{flex:1 1 150px}:where(.row)>:is(.logo,.mark)+.copy{flex:1 1 90px}
+  .memory-edit input{flex-basis:100%}.page-heading .actions{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Settings -> Plugins -> Mods and a plugin's mods in its install review: the chats' /mods list (media/mods.js
+   listView), in this page's tokens. */
+.mods-page>h3{margin:18px 0 4px}.mods-page>.note{margin:0 0 12px}
+.mod-list{display:flex;flex-direction:column;gap:8px}
+.mod-item{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);min-width:0}
+.mod-item-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;min-width:0}
+.mod-item-title{color:var(--text-strong);font-weight:var(--w-semi);overflow-wrap:anywhere}
+.mod-item-version{color:var(--muted)}
+.mod-state{margin-left:auto;color:var(--muted);font-weight:var(--w-med)}
+.mod-state[data-tone="ok"]{color:var(--good)}.mod-state[data-tone="warn"]{color:var(--need-text)}.mod-state[data-tone="bad"],.mod-item-error{color:var(--error)}
+body.vscode-light .mod-state[data-tone="ok"]{color:#1D7A44}
+.mod-item p{margin:0;overflow-wrap:anywhere}.mod-item-where{color:var(--muted)}
+.mod-asks,.review-mod-asks{margin:0;padding-left:18px}.mod-asks li+li,.review-mod-asks li+li{margin-top:2px}
+.mod-asks-more>summary{cursor:pointer;color:var(--muted)}.mod-asks-more>summary:hover{color:var(--text)}
+.mod-item-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.mod-item-actions .act{min-height:26px;padding:0 10px;border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--button2);color:var(--button2-text);cursor:pointer}
+.mod-item-actions .act:hover{background:var(--button2-hover)}
+.mod-item-actions .act.primary{border-color:var(--accent-fill);background:var(--accent-fill);color:#fff}
+.mod-item-actions .act.primary:hover{background:var(--accent-hover)}
+.mod-item-actions .act:disabled{opacity:.6;cursor:default}
+.mod-item-actions .act:focus-visible{outline:1px solid var(--focus);outline-offset:1px}
+.mod-off{padding:8px;border:1px solid var(--need);border-radius:var(--r-md);color:var(--need-text)}
+.mod-empty{color:var(--muted)}
+.mod-about{margin-top:12px;color:var(--muted)}.mod-about p{margin:0 0 4px}.mod-about code{font-family:var(--mono);color:var(--text)}
+.review-mods{display:flex;flex-direction:column;gap:10px}.review-mod p{margin:0 0 4px}.review-mod-more{color:var(--need-text)}
+
+/* Settings -> Models -> DGC Router (0.51): the switch, then the Systems list. One card per system in the page's own
+   tokens; a narrow tab stacks each model's facts under its name. */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.row-line{display:flex;align-items:center;min-height:48px;padding:10px 14px;border-top:1px solid var(--border)}
+.rows>.row-line:first-child{border-top:0}.row-line .words{flex:1;min-width:0}
+.row-line .name{display:block;font-size:13px;color:var(--text)}.row-line .hint{display:block;margin-top:2px;color:var(--muted);font-size:12px}
+.row-line.is-off .name{color:var(--muted)}
+.router-chosen .name{font-weight:var(--w-med)}.router-chosen .link{font-size:12px;margin-left:4px}
+.router-note{margin:8px 0 0;font-size:12px;color:var(--muted)}.router-note.error{color:var(--error)}
+.router-systems{margin-top:14px}
+.router-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 8px}
+.router-head h4{margin:0;font-size:13px;font-weight:var(--w-semi);color:var(--text-strong)}
+.router-list{display:flex;flex-direction:column;gap:10px}
+.router-empty{margin:0;padding:12px 14px;border:1px dashed var(--border-strong);border-radius:var(--r-md);color:var(--muted)}
+.router-card{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);min-width:0}
+.router-card.adding,.router-card.finding{border-style:dashed}
+.router-card.editing{border-color:var(--border-strong)}
+.router-card>p,.router-card p{margin:0}
+.router-card-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;min-width:0}
+.router-name{font-size:13px;font-weight:var(--w-semi);color:var(--text-strong);overflow-wrap:anywhere}
+.router-where{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.router-free{margin-left:auto;color:var(--muted);white-space:nowrap}
+.router-dot{flex:none;align-self:center;width:8px;height:8px;border-radius:50%;background:var(--muted);opacity:.7}
+.router-dot.online{background:var(--good);opacity:1}
+.router-dot.offline{background:transparent;border:1.5px solid var(--muted)}
+.router-dot.off{background:transparent;border:1.5px dashed var(--muted)}
+.router-line{color:var(--text);font-size:12px;overflow-wrap:anywhere}.router-line.muted,.router-card .muted{color:var(--muted)}
+.router-ok{color:var(--good)}body.vscode-light .router-ok{color:#1D7A44}.router-bad{color:var(--error)}
+.router-warn{display:block;color:var(--need-text)}
+.router-one{font-weight:var(--w-med)}
+.router-leases{color:var(--text)}
+.router-models{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:var(--r-sm);overflow:visible}
+.router-models>.router-model:first-child{border-radius:var(--r-sm) var(--r-sm) 0 0}
+.router-model{display:grid;grid-template-columns:minmax(0,2.2fr) 44px 90px 92px minmax(0,1.4fr);gap:8px;align-items:center;padding:6px 10px;border-top:1px solid var(--border);font-size:12px;min-width:0}
+.router-model:first-child{border-top:0}
+.router-model.head{color:var(--muted);font-size:11px;background:var(--surface2)}
+.router-model.unused{color:var(--muted)}
+.router-model-name{overflow-wrap:anywhere}.router-model small{color:var(--muted)}
+.router-model.edit{grid-template-columns:minmax(0,2.2fr) 76px 150px minmax(0,1.4fr);align-items:start}
+/* With the Thinking column a saved system's row has six cells: five columns put Note on a line of its own, under Model
+   (release check, 2026-11-03). */
+.router-model.thinking{grid-template-columns:minmax(0,1.6fr) 44px 90px 92px minmax(0,1.2fr) minmax(0,1.2fr)}
+.router-model.edit.thinking{grid-template-columns:minmax(0,2fr) 64px 150px 132px minmax(0,1.2fr)}
+.router-model.edit input:not([type=checkbox]){width:100%;height:26px}
+.router-use{display:flex;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere}
+.router-none{margin:0;padding:8px 10px}
+.router-buttons{margin-top:4px}
+.router-result{padding:8px 10px;border-radius:var(--r-sm);background:var(--surface2);font-size:12px}
+.router-result ul{margin:4px 0 0;padding-left:18px}.router-result li+li{margin-top:2px}.router-result .actions{margin-top:8px}
+/* A button in the grey result box (Test NAME (loads it), Suggest's Close): VS Code's secondary button is the same grey
+   as the box in Dark Modern, so it read as plain text. Here it sits on the card's own ground with a border that
+   clears 3:1 against the box, as a button does elsewhere on the page. */
+.router-result .actions .secondary{background:var(--surface);color:var(--text-strong);border:1px solid color-mix(in srgb,var(--text) 55%,transparent)}
+.router-result .actions .secondary:hover{background:var(--button2-hover)}
+.router-result .actions .secondary:disabled{opacity:.6}
+.router-confirm{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px;border-radius:var(--r-sm);background:color-mix(in srgb,var(--error) 8%,var(--bg))}
+.router-confirm span{flex:1 1 200px}
+.router-form{display:flex;flex-direction:column;gap:10px;min-width:0}
+.router-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.router-field{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:12px;color:var(--text)}
+.router-field small,.router-check small{color:var(--muted)}
+.router-field.wants{padding:8px 10px;border:1px solid var(--need);border-radius:var(--r-sm)}
+.router-field input,.router-field select{width:100%}
+.router-inline{display:flex;gap:8px;align-items:center;min-width:0}.router-inline input,.router-inline select{flex:1;min-width:0}
+.router-jobs,.router-hardware{margin:0;padding:8px 10px 10px;border:1px solid var(--border);border-radius:var(--r-sm);min-width:0}
+.router-jobs legend,.router-hardware legend{padding:0 4px;font-size:12px;color:var(--muted)}
+.router-jobs label{margin-right:16px;font-size:12px}
+.router-hardware .router-grid{margin-top:4px}
+.router-how{margin-top:8px;border-top:0}.router-how>summary{padding:4px 0}.router-how p{margin:6px 0;color:var(--muted);font-size:12px}
+.router-how pre{margin:6px 0;padding:6px 8px;border-radius:var(--r-sm);background:var(--surface2);overflow-x:auto}.router-how pre code{background:none;padding:0}
+.router-check{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:12px}
+.router-found{list-style:none;margin:4px 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.router-found li{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px}
+.router-busy{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;margin:12px 0 0;font-size:12px}
+.router-busy-label{color:var(--muted)}
+.router-busy label{display:inline-flex;align-items:center;gap:6px}
+.router-saved{margin:6px 0 0;color:var(--muted);font-size:11px}
+/* 0.52: + Add system asks which (a computer, or one of your providers); a provider's models to tick; what a model costs. */
+.router-ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.router-way{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:10px 12px;text-align:left;font:inherit;border:1px solid var(--btn-line,var(--border-strong));border-radius:var(--r-sm);background:transparent;color:var(--text)}
+.router-way:hover{border-color:var(--btn-line-hover,var(--text));background:var(--btn-wash,var(--surface2))}
+.router-way:focus-visible{outline:var(--btn-ring,1px solid var(--vscode-focusBorder,#0078d4));outline-offset:2px}
+.router-way-name{font-weight:var(--w-semi);color:var(--text-strong);overflow-wrap:anywhere}
+.router-way-hint{font-size:12px;font-weight:400;color:var(--muted);overflow-wrap:anywhere}
+.router-providers li>span:first-child{min-width:0;overflow-wrap:anywhere}.router-providers small{color:var(--muted)}
+.router-picks{display:flex;flex-direction:column;gap:6px}
+.router-pick-filter{width:100%;height:26px}
+.router-pick-list{display:flex;flex-direction:column;gap:2px;max-height:220px;overflow-y:auto;min-width:0}
+.router-jobs .router-pick{display:flex;align-items:flex-start;gap:6px;margin:0;padding:2px 0;font-size:12px;min-width:0}
+.router-pick[hidden]{display:none}
+.router-pick>span{min-width:0;overflow-wrap:anywhere}.router-pick>input{flex:none;margin-top:2px}
+.router-model small.router-price,.router-price{display:block;color:var(--muted);font-size:11px;font-weight:400}
+.router-need{color:var(--need-text)}
+.router-use>input{flex:none}
+.router-price-edit{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-width:0;font-size:12px;color:var(--muted)}
+.router-price-edit label{display:inline-flex;align-items:center;gap:6px;color:var(--text)}
+.router-model.edit .router-price-edit input:not([type=checkbox]){width:72px;height:26px}
+.router-price-edit small.router-price{display:inline}
+@media(max-width:520px){.router-ways{grid-template-columns:1fr}}
+input[type=checkbox],input[type=radio]{height:auto;padding:0;accent-color:var(--accent-fill)}
+/* Settings -> Models -> Images (settingsImages.js): a generator's card, its state in words, its "Asks before each image"
+   switch, and the one screen where a ComfyUI workflow's inputs are confirmed. Built on the Router's card. */
+.images-gens{margin-top:2px}
+.images-card .router-card-head{align-items:center}
+.images-badge{padding:1px 7px;border-radius:999px;border:1px solid var(--border-strong);color:var(--text);font-size:11px;line-height:16px}
+.images-state{margin-left:auto;font-size:12px;white-space:nowrap;color:var(--muted)}
+.images-state.ok{color:var(--good)}body.vscode-light .images-state.ok{color:#1D7A44}
+.images-state.bad{color:var(--error)}
+.images-detail{overflow-wrap:anywhere}
+.images-asks{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-top:2px}
+.images-asks .name{font-size:12px;color:var(--text)}.images-asks .hint{color:var(--muted);font-size:12px}
+.images-about{margin:-4px 0 0;font-size:12px}
+.images-workflow textarea{width:100%;min-height:90px;font-family:var(--vscode-editor-font-family,monospace);font-size:12px}
+.images-workflow p{margin:4px 0}.images-paste{margin-top:6px}.images-paste>summary{padding:2px 0}
+.images-mapping .router-model{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.6fr)}
+.images-mapping input{width:100%;height:26px}
+.images-notes{margin:0;padding-left:18px;font-size:12px;color:var(--need-text)}
+.images-options{margin:14px 0 0}
+.images-options>.field:first-child{border-top:0}
+.images-dir .router-inline{flex:0 1 320px}
+.images-plugins{margin:10px 0 0;font-size:12px;color:var(--muted)}.images-plugins .link{font-size:12px}
+/* A model's facts stack under its name once the tab is too narrow for five columns (a Settings tab beside the chat). */
+@media(max-width:760px){
+  .router-model,.router-model.edit,.router-model.thinking{grid-template-columns:1fr 1fr;gap:4px 10px}
+  .router-model.head{display:none}
+  .router-model>:first-child{grid-column:1/-1;font-weight:var(--w-med)}
+  .router-model>[data-label]::before{content:attr(data-label) ": ";color:var(--muted)}
+  .router-model.edit>[data-label]{display:flex;flex-direction:column;gap:2px}
+  .router-model.edit>[data-label]::before{content:attr(data-label)}
+  /* A model's fields wrap whole, each at least wide enough for its control (the context box, a Thinking choice). */
+  .router-model.edit,.router-model.edit.thinking{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+  .router-model.edit select,.router-model.edit input:not([type=checkbox]){max-width:100%;min-width:0}
+  .router-model.edit .ctx-combo{max-width:none}
+  .router-grid{grid-template-columns:1fr}
+  .router-free{margin-left:0;flex-basis:100%}
+  .images-mapping .router-model{grid-template-columns:1fr}
+  .images-state{margin-left:0;flex-basis:100%}
+  .images-dir .router-inline{flex-basis:100%}
+}
+/* The sign-in card's fallback when the browser is on another computer (0.51). */
+.signin-return{flex-basis:100%;margin-top:8px;font-size:12px}
+.signin-return>summary{cursor:pointer;color:var(--muted)}.signin-return>summary:hover{color:var(--text)}
+.signin-return .note{margin:6px 0}
+.signin-return-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.signin-return-row input{flex:1 1 220px;min-width:0}
+.signin-return-note{margin:6px 0 0}
+.banner:has(.signin-return){flex-wrap:wrap}
+/* A context size, typed or picked (src/contextCombo.js): DGC Router's Context each and Sub-agents' Context window. */
+.ctx-combo{position:relative;display:flex;flex-direction:column;gap:2px;min-width:0;max-width:220px}
+.ctx-combo-box{display:flex;align-items:center;min-width:0;border:1px solid var(--border-strong);border-radius:4px;background:var(--surface2)}
+.ctx-combo-box:focus-within{outline:1px solid var(--vscode-focusBorder,#0078d4);outline-offset:-1px}
+.router-model.edit>[data-label]{min-width:0}
+.ctx-combo .ctx-combo-input,.router-model.edit .ctx-combo .ctx-combo-input{flex:1 1 0;width:0;min-width:0;height:26px;border:0;outline:0;background:transparent;color:var(--text);padding:0 6px;font:inherit;font-variant-numeric:tabular-nums}
+.ctx-combo-input[aria-invalid="true"]{color:var(--vscode-inputValidation-errorForeground,var(--text))}
+.ctx-combo-toggle{flex:none;display:flex;align-items:center;justify-content:center;width:22px;height:26px;border:0;background:transparent;color:var(--muted);cursor:pointer;padding:0}
+.ctx-combo-toggle:hover{color:var(--text)}
+.ctx-combo-list{position:absolute;top:30px;left:0;min-width:100%;z-index:30;margin:0;padding:3px;list-style:none;background:var(--vscode-dropdown-background,var(--surface2));color:var(--vscode-dropdown-foreground,var(--text));border:1px solid var(--border-strong);border-radius:4px;max-height:232px;overflow:auto;}
+.ctx-combo-list[hidden]{display:none}
+.ctx-combo-list li{padding:3px 10px;border-radius:3px;cursor:pointer;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ctx-combo-list li:hover{background:var(--vscode-list-hoverBackground,rgba(127,127,127,.14))}
+.ctx-combo-list li.active{background:var(--vscode-list-activeSelectionBackground,rgba(0,120,212,.3));color:var(--vscode-list-activeSelectionForeground,var(--text));outline:1px solid var(--vscode-focusBorder,#0078d4);outline-offset:-1px}
+.ctx-combo-said,.ctx-combo-note,.ctx-combo-cost{font-size:11px;line-height:1.35;color:var(--muted);overflow-wrap:anywhere}
+.ctx-combo-note,.ctx-combo-cost.over{color:var(--vscode-editorWarning-foreground,var(--text))}
+.ctx-combo-note[hidden],.ctx-combo-cost[hidden]{display:none}
+/* A default row's dropdown sits between its tick and Remove, and takes what room they leave. */
+.provider-row>.host-control{flex-wrap:wrap;row-gap:6px}.provider-row.with-default-model>.host-control{align-items:center}.provider-row.with-default-model .provider-default-check,.provider-row.with-default-model .provider-default-only{margin-right:0}.host-control .provider-default-model{flex:1 1 130px;width:auto;min-width:0}
+.provider-default-check,.provider-default-only{display:inline-flex;align-items:center;gap:6px;flex:none;margin-right:auto;font-size:12px;color:var(--vscode-descriptionForeground)}.provider-default-check{cursor:pointer}.provider-problem{color:var(--err-text,var(--vscode-errorForeground))}
+
+/* ---- DGC's one button, in Settings (the definition: media/shared/tokens.css, "The button"). Save and Save all are the
+   one filled button of a page or a dialog (.save); every other button is the hairline outline (.secondary, .install,
+   .fbtn); .link is the text link; a mod's own buttons are the small size (.mod-item-actions .act). One box whatever
+   its words; a long action (Look on my network, Install and sign in) takes the one wide size (src/buttonFit.js gives
+   it, and an ellipsis and a title to words that fit neither).
+   Left as they are: the side list, the chips that choose, a row's round marks and the switches. */
+.save, .install, .secondary, .fbtn, .connection-dialog .dialog-footer .save { display: inline-block; flex: none; box-sizing: border-box; width: var(--btn-w); min-width: 0; max-width: 100%; height: var(--btn-h); min-height: 0; padding: 0 var(--btn-pad); border: 1px solid var(--btn-line); border-radius: var(--btn-r);
+  background: transparent; color: var(--btn-text); font-weight: var(--w-med, 500); line-height: calc(var(--btn-h) - 2px); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: none; transition: var(--btn-move); }
+.save.wide, .install.wide, .secondary.wide, .fbtn.wide, .connection-dialog .dialog-footer .save { width: var(--btn-w-wide); }
+/* (Words wider than the wide size too, in a wider font than the one it was measured in: the button grows to them, up to
+   its row; src/buttonFit.js gives .fit. 28 Nov, on a Mac: "Forget saved sign-in…" was cut at 152 px.) */
+.save.fit, .install.fit, .secondary.fit, .fbtn.fit { width: auto; min-width: min(var(--btn-w-wide), 100%); max-width: 100%; }
+.save:hover:not(:disabled), .install:hover:not(:disabled), .secondary:hover:not(:disabled), .fbtn:hover:not(:disabled), .connection-dialog .dialog-footer .save:hover:not(:disabled) { border-color: var(--btn-line-hover); background: var(--btn-wash); color: var(--btn-text); transform: var(--btn-up); transition-duration: var(--btn-in); }
+.save:active:not(:disabled), .install:active:not(:disabled), .secondary:active:not(:disabled), .fbtn:active:not(:disabled), .connection-dialog .dialog-footer .save:active:not(:disabled) { transform: var(--btn-down); transition-duration: var(--btn-press); }
+.save:focus-visible, .install:focus-visible, .secondary:focus-visible, .fbtn:focus-visible, .connection-dialog .dialog-footer .save:focus-visible { outline: var(--btn-ring); outline-offset: 2px; }
+.save:disabled, .install:disabled, .secondary:disabled, .fbtn:disabled, .connection-dialog .dialog-footer .save:disabled { opacity: .55; cursor: default; }
+.save, .connection-dialog .dialog-footer .save, .save:hover:not(:disabled), .connection-dialog .dialog-footer .save:hover:not(:disabled) { border-color: transparent; background: var(--btn-fill); color: var(--btn-on-fill); }
+.save:hover:not(:disabled), .connection-dialog .dialog-footer .save:hover:not(:disabled) { background: var(--btn-fill-hover); }
+.link, .link:is(:hover, :active):not(:disabled) { display: inline-block; flex: none; box-sizing: border-box; width: auto; min-width: 0; height: var(--btn-h); min-height: 0; padding: 0 5px; line-height: var(--btn-h); white-space: nowrap; border: 0; border-radius: var(--btn-r); background: transparent; color: var(--btn-text); transform: none;
+  font-weight: var(--w-reg, 400); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--btn-line-hover); box-shadow: none; }
+.link:hover:not(:disabled) { text-decoration-color: currentColor; }
+.link:focus-visible { outline: var(--btn-ring); outline-offset: 2px; }
+.link:disabled { opacity: .55; cursor: default; }
+.mod-item-actions .act { display: inline-block; flex: none; box-sizing: border-box; width: var(--btn-w-sm); min-width: 0; max-width: 100%; height: var(--btn-h-sm); min-height: 0; padding: 0 var(--btn-pad-sm); border: 1px solid var(--btn-line); border-radius: var(--btn-r);
+  background: transparent; color: var(--btn-text); font-weight: var(--w-med, 500); line-height: calc(var(--btn-h-sm) - 2px); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: none; transition: var(--btn-move); }
+.mod-item-actions .act:hover:not(:disabled) { border-color: var(--btn-line-hover); background: var(--btn-wash); color: var(--btn-text); transform: var(--btn-up); transition-duration: var(--btn-in); }
+.mod-item-actions .act:active:not(:disabled) { transform: var(--btn-down); transition-duration: var(--btn-press); }
+.mod-item-actions .act:focus-visible { outline: var(--btn-ring); outline-offset: 2px; }
+.mod-item-actions .act:disabled { opacity: .55; cursor: default; }
+.mod-item-actions .act.primary, .mod-item-actions .act.primary:hover:not(:disabled) { border-color: transparent; background: var(--btn-fill); color: var(--btn-on-fill); }
+.mod-item-actions .act.primary:hover:not(:disabled) { background: var(--btn-fill-hover); }
+.link { color: var(--link); }
+.secondary.danger, .secondary.danger:hover:not(:disabled) { color: var(--err-text, var(--error)); }
+.save, .install, .secondary, .fbtn { font-size: var(--t-sm); }
+:is(.save, .install, .secondary, .fbtn) > :is(svg, .codicon, img) { vertical-align: -2px; margin-right: 4px; }
+@media (forced-colors: active) {
+  .install, .secondary, .fbtn, .mod-item-actions .act { border-color: CanvasText; }
+  .save, .mod-item-actions .act.primary { forced-color-adjust: none; border-color: ButtonText; background: ButtonText; color: ButtonFace; }
+}
+
+/* ---- The button's danger role (tokens.css) in Settings: Remove inside its own confirm (a system, an image generator, an
+   MCP server: its saved key or sign-in goes too) is the red button. The Remove that only opens the question stays an
+   outline with red words. */
+.router-confirm .secondary.danger, .router-confirm .secondary.danger:hover:not(:disabled), .banner.danger-confirm .secondary.danger, .banner.danger-confirm .secondary.danger:hover:not(:disabled) { border-color: transparent; background: var(--btn-danger); color: var(--btn-on-danger); }
+.router-confirm .secondary.danger:hover:not(:disabled), .banner.danger-confirm .secondary.danger:hover:not(:disabled) { background: var(--btn-danger-hover); }
+@media (forced-colors: active) { .router-confirm .secondary.danger, .banner.danger-confirm .secondary.danger { forced-color-adjust: none; border-color: ButtonText; } }
+/* Add server: "Paste a link or a claude mcp add command" (pips-09). The box and Fill on one line (Fill under it when
+   narrow), and one quiet line for what was read, or why it couldn't be. */
+.mcp-paste{display:grid;gap:6px;padding-bottom:16px;border-bottom:1px solid var(--border)}
+.mcp-paste>label{font-weight:500}.mcp-paste>label>.note{font-weight:400}
+.mcp-paste-row{display:flex;align-items:flex-start;gap:8px;min-width:0}
+.mcp-paste-row>textarea{flex:1 1 auto;min-width:0;min-height:52px;font-family:var(--vscode-editor-font-family,monospace);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.mcp-paste-row>.secondary{flex:none}
+.mcp-paste-says{margin:0;overflow-wrap:anywhere}.mcp-paste-says.error{color:var(--error)}
+@media (max-width:420px){.mcp-paste-row{flex-wrap:wrap}.mcp-paste-row>textarea{flex-basis:100%;min-height:72px}}
+
+/* ==== A very narrow Settings (live round 1, finding 28, 14 Nov): the rule of every page. A heading never breaks inside
+   a word: it keeps one line and ends in "…", and the buttons beside it go under it. A row's buttons go under its
+   words; a button, a field or a list of tabs is never wider than the page. ==== */
+.section-head :is(h2,h3){overflow-wrap:normal;word-break:normal}
+/* (From 340 px down a heading keeps one line and its buttons go under it: "Your servers · 0" stood on three lines
+   beside two stacked buttons at 300 px.) */
+@media (max-width:340px){
+ .section-head{flex-wrap:wrap;row-gap:6px}
+ .section-head :is(h2,h3){flex:1 1 100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .section-head .actions{flex-wrap:wrap;max-width:100%}
+}
+@media (max-width:260px){
+ #page,#page *{min-width:0}
+ #page{overflow-x:hidden}
+ #page :has(>.actions){flex-wrap:wrap}
+ #page .actions{flex-wrap:wrap;max-width:100%}
+ #page button:not(.info):not([role=switch]),#page select,#page input:not([type=checkbox]):not([type=radio]){max-width:100%}
+ #page button.secondary.wide{width:100%}
+ /* (A button with a row of its own keeps all its words: the narrowest-words walk, once it looked at buttons (15 Nov),
+    found "Browse directory" and "Reset to defaults" cut at 170 and 220 px, squeezed beside their neighbours.) */
+ #page .page-heading>.actions{flex:1 1 100%}
+ #page .actions>button.secondary.wide,#page .field.dev-reset>button{flex:1 0 100%;margin-left:0}
+ /* (Where even a whole row is shorter than the button's words (a page column of about 90 px at 170), they go onto a
+    second line, whole: never "Browse dire…".) */
+ #page button.secondary.wide{height:auto;min-height:var(--btn-h);padding:4px;line-height:1.25;white-space:normal;overflow:visible;text-overflow:clip}
+ #page [role=tablist],#page .chips{flex-wrap:wrap}
+ #page .chips>button{flex:none}
+ #page button.info{flex:none;min-width:16px}
+}
+/* Security -> Always allowed: a rule in words, where it applies under it, and Remove at the row's end. */
+.rule-line{gap:12px}.rule-line .rule-detail{overflow-wrap:anywhere;font-family:var(--mono,var(--vscode-editor-font-family,monospace));font-size:11px}.rule-line>button{flex:none}
+@media (max-width:520px){.rule-line{flex-wrap:wrap;gap:8px}.rule-line>.words{flex-basis:100%}}

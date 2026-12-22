@@ -1,0 +1,360 @@
+/* DGC's one set of tokens: colour, type, spacing, corners, lifts and motion. Every page loads this file: Work, ChatDGC
+   and the artifact pages through main.css, Pips, Settings and a Pip's computer through their bundles, the canvas through
+   canvas.css. Grounds, text and borders are the editor's own theme tokens, so light, dark and high contrast follow it;
+   only the accent and the washes are ours.
+
+   The greys and whites are the editor's own: grounds from the theme, and every
+   line, quiet word and filled pill derived from the text colour. One purple on top, on at most a tenth of what is
+   coloured on a screen: Send, links, DGC's mark, and live marks (an unread dot, a spinner, a switch that is on). Never a
+   bubble, a container, a count or a second button. Every raw purple lives in this file; test/no-raw-purple.test.mjs
+   fails on one anywhere else.
+
+   Pips embedded in Work's side bar sit in a shadow root, where :root and body rules here do not match; they inherit
+   every token from Work's page, which loads this file through main.css. */
+/* Scrollbars, on every DGC page (17 Nov live check: one look everywhere). VS Code gives every webview
+   `html { scrollbar-color: … }` in its own default layer, and Chromium then ignores every ::-webkit-scrollbar rule and
+   draws its standard bar: arrow buttons and a wide pill on Linux and Windows, a hiding overlay on a Mac. This rule sits
+   outside any layer, so it wins, and every page draws the slim bars below, as the tests and the layout audit see them.
+   Nothing asks for scrollbar-width: thin (that standard bar still has arrows here); a bar that hides (none) still does.
+   The Pips and Settings bundles load this file too, the Pips' inside their shadow root, where these bars apply as well. */
+html { scrollbar-color: auto; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: var(--r-sm); border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: var(--faint); }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+
+:root {
+  /* Host-native surfaces: Cursor/VS Code inject these tokens for the active color theme. The
+     literal values are deliberate fallbacks for tests and unusual hosts that omit a token. */
+  --fallback-bg:#181819; --fallback-surface:#202021; --fallback-surface2:#29292B;
+  --fallback-code:#151516; --fallback-border:#303032; --fallback-border-strong:#3A3A3D;
+  --fallback-text:#D7D7DA; --fallback-text-strong:#F5F5F6;
+  --fallback-muted:#B2B2B6; --fallback-faint:#96969B;
+  --bg:var(--vscode-sideBar-background, var(--vscode-editor-background, var(--fallback-bg)));
+  --surface:var(--vscode-editor-background, var(--fallback-surface));
+  --surface2:var(--vscode-input-background, var(--vscode-dropdown-background, var(--fallback-surface2)));
+  /* An inline code chip's ground: a tenth of the text's own colour over whatever is behind, so it shows in every theme
+     (a light theme's input background is the page's white: seen 16 Nov). currentColor is the chip's, where it is used. */
+  --code-chip:color-mix(in srgb, currentColor 10%, transparent);
+  --code:var(--vscode-textCodeBlock-background, var(--vscode-editor-background, var(--fallback-code)));
+  --term:var(--vscode-editor-background, var(--fallback-code));
+  /* Lines are hairlines of the text colour (below), not the theme's panel and input borders: one line weight on every
+     page, in any theme. High contrast takes the theme's own border back (below). */
+  --border: var(--hair);
+  --border-strong: var(--hair-strong);
+  --text:var(--vscode-foreground, var(--fallback-text));
+  --text-strong:var(--vscode-editor-foreground, var(--vscode-foreground, var(--fallback-text-strong)));
+  /* Quiet text is a dull mid grey: the editor's text at 65%
+     (color-mix(in srgb, var(--vscode-foreground) 65%, transparent)): #8d8d8d on Dark Modern's #181818. DGC's is that
+     grey, opaque (a stroked icon's crossings are painted once), and held whatever the theme's text is: no brighter
+     than #8d8d8d on a dark ground. It was the editor's description colour: #9d9d9d in Dark Modern, and in Light Modern
+     the text colour itself, so nothing there was quiet. A light ground takes #6c6c6c (below): 65% of the light
+     text is 3.9:1 there, and this is the lightest grey that reads at 4.5:1 on Light Modern's and Light+'s side bars.
+     High contrast keeps the theme's own (below). --muted-firm is for quiet words on a raised or washed ground (a
+     field, a pill, a menu), where that grey would read under 4.5:1: #9a9a9a at most on dark, #5e5e5e at least on light.
+     --dgc-muted hands the grey to the pages that name their own --muted (Trace); --dgc-quiet is the thinned text for
+     a Pip's chat. (The first pair is for an engine without relative colours.) */
+  --muted: color-mix(in srgb, var(--text) 65%, var(--bg));
+  --muted-firm: color-mix(in srgb, var(--text) 68%, transparent);
+  --muted: rgb(from var(--text) min(r, 141) min(g, 141) min(b, 141));
+  --muted-firm: rgb(from var(--text) min(r, 154) min(g, 154) min(b, 154));
+  /* A menu's own ground is lighter still than a field's (#3a3a3a under Dark Modern): #9a9a9a read 4.0:1 there
+     (14 Nov). --muted-raised is the quiet grey for words on it: #aaaaaa at most on dark, 4.9:1. */
+  --muted-raised: color-mix(in srgb, var(--text) 76%, transparent);
+  --muted-raised: rgb(from var(--text) min(r, 170) min(g, 170) min(b, 170));
+  --dgc-muted: var(--muted);
+  --dgc-quiet: color-mix(in srgb, var(--text) 65%, transparent);
+  /* Quiet words are the text colour, thinned. Second-level words (a row's second line, a menu row at rest) at 65%:
+     5.3:1 on the dark side bar. Faint ones (hints, ages, placeholders) at 68%, which also clears 4.5:1 on the raised
+     grey of a menu. This was the editor's disabled grey (50%), 2.1:1 on a light side bar. A light ground takes both at
+     72% (below): 65% of the light text is 3.9:1 there. */
+  --text-2: color-mix(in srgb, var(--text) 65%, transparent);
+  --faint: color-mix(in srgb, var(--text) 68%, transparent);
+  /* A number's ink on its soft pill, and the home's quiet marks: shared by the home, Pips and Settings. */
+  --home-count-ink: var(--text);
+  --home-quiet: var(--text-2);
+  --accent:#7C5CFF; --accent-text:#A78BFA; --accent-fill:#7654F6;
+  /* DGC's products, each its own colour (decided 18 Nov): Vibe (this one) DGC's purple, the SDK olive. One shade each, in
+     both themes. */
+  --brand-vibe:#7C5CFF; --brand-sdk:#7B8C24;
+  /* The Thinking slider's fill where a page has no WebGL: its colours a level at a time, from the reference's own
+     palette (media/shared/modelpicker.js FILL_COLORS draws the same with WebGL). */
+  --effort-1:#3B82F6; --effort-2:#6366F1; --effort-3:#7C3AED; --effort-4a:#60A5FA; --effort-4b:#A855F7; --effort-4c:#F5D0FE;
+  /* Links and their marks, which are body text and must clear 4.5:1 to be read comfortably.
+     --accent cannot do that job: at 4.08:1 on this panel's dark ground and 4.09:1 on its light
+     one it fails AA on BOTH, which is why a page of links read as harsh. No single purple fixes
+     it -- a tone light enough for the dark ground (6.5:1) collapses to 2.6:1 on the light one --
+     so the link tone follows the theme. */
+  --link:#A78BFA;                    /* on dark: 6.5:1 */
+  /* File-kind hues, from Seti's own palette. Icons are non-text content, so each must clear
+     WCAG 1.4.11 (3:1) on the ground it sits on. Seti's light variants for yellow, green and the
+     neutral do NOT -- 1.92, 2.36 and 1.62 on a light panel -- so those three are darkened here,
+     hue and saturation kept, until they clear it. Measured in link-contrast.test.mjs. */
+  --fk-blue:#519aba; --fk-yellow:#cbcb41; --fk-orange:#e37933; --fk-green:#8dc149;
+  --fk-violet:#a074c4; --fk-pink:#f55385; --fk-red:#cc3e44; --fk-neutral:#d4d7d6;
+  --accent-hover:#6A4BF0; --lav:#A78BFA;
+  /* A count's pill and a chosen mark: a neutral wash. Purple is for Send, links and live marks. */
+  --accent-soft: color-mix(in srgb, var(--text) 8%, transparent);
+  /* Selection and focus are structural, not chromatic. A chosen row is marked by lifting its
+     surface and a focused field by firming its border; purple is reserved for the primary action,
+     links and live status. A 2px accent rail down every selected row read as decoration. */
+  --sel:var(--vscode-list-activeSelectionBackground, rgba(255,255,255,.06));
+  --ring: color-mix(in srgb, var(--text) 30%, transparent);
+  --good:#5BCB8B; --good-soft:rgba(91,203,139,.1);
+  --warn:#D1902B;
+  /* Something on the chip line needs you. Amber, and lifted for words: --need is 6.1:1 on the dark editor ground and
+     4.8:1 on the input one, --need-text 7.4:1 and 5.9:1. The light themes take darker steps (below). */
+  --need:#D1902B; --need-text:#E0A24E;
+  /* Errors and blocked states are red: the same red as removed lines (--del below), so DGC has one red. Olive is the
+     SDK's brand colour and nothing else; auto mode is DGC's purple. --err paints borders, fills and dots, where the
+     exact colour is what matters. Text uses --err-text, the same hue lifted until it clears 4.5:1 on every panel
+     surface (the webview contrast test checks it). */
+  --err:#E5484D; --err-text:#F0747E; --err-soft:rgba(229,72,77,.16);
+  /* Diff polarity is not an error state. Removed lines rode on --err, so turning that
+     olive for auto mode made every −120 line count read as an addition. Red means removed
+     everywhere, so it gets its own token: --del paints the gutter rail and row fill where
+     the hue is the signal, --del-text clears 4.5:1 on all four panel surfaces. */
+  --del:#E5484D; --del-text:#F0747E; --del-soft:rgba(229,72,77,.14);
+  --sans: var(--vscode-font-family, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  --mono: var(--vscode-editor-font-family, ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace);
+
+  /* One geometry, one type scale. The panel had grown 17 radii, 61 paddings and 13 font sizes,
+     each chosen locally and reasonable on its own; together they read as noise. Every ratio below
+     is a 4px unit, which is what makes a dense editor panel look deliberate rather than busy. */
+  --sp: 4px;                     /* the unit: every gap and pad is a multiple of it */
+  --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px;  --sp-4: 16px;  --sp-5: 20px;  --sp-6: 24px;
+  /* Corners on one scale, a quarter rounder than the 6 / 8 / 10 / 12 / 16 it replaces; a prompt box takes 22. */
+  /* --r-bubble: a sent message's bubble, on every surface (Work, ChatDGC, a Pip's chat): 10px, decided 16 Nov. It was
+     20px in Work and ChatDGC and 20px with a 7.5px tail in a Pip's chat. Bubbles only: controls keep --btn-r.
+     --r-code: an inline code chip (a path, a command in a line of words), on every surface: 4px, decided 16 Nov. */
+  --r-sm: 7.5px;  --r-md: 10px;  --r-lg: 12.5px;  --r-xl: 15px;  --r-2xl: 20px;  --r-box: 6px;  --r-full: 9999px;  --r-bubble: 10px;  --r-code: 4px;      /* the prompt box: the button family's corner (--btn-r) since 14 Nov, it was 22px */
+  /* Five sizes (11 · 12 · 14 · 16 · 18) and four weights. The panel had
+     grown 13 sizes including half-pixels and seven weights; the eye reads that as noise even
+     when no single choice is wrong. Line heights are 1 · 1.2 · 1.45 · 1.6, chosen by role. */
+  --t-xs: 11px; --t-sm: 12px; --t-base: var(--vscode-font-size,13px); --t-lg: 16px; --t-xl: 18px;
+  /* Transcript icons: one box for everything that describes work, matched to the 12px rows it sits
+     in — 14px of box against a 12px cap height is the same proportion the reference set uses.
+     12px where the slot is smaller (the image pill, the question ring), 20px in the 80px tile. */
+  --icon: 14px; --icon-xs: 12px; --icon-lg: 20px;
+  /* The conversation itself: your prompts, the answers, and what you're typing. */
+  --t-chat: 13px;
+  --w-reg: 400; --w-med: 500; --w-semi: 600; --w-bold: 700;
+  --control: 28px;               /* every button, chip and field lands on this height */
+  --control-sm: 20px;
+  --row: 29px;                   /* a row in a list: a session, a Pip, a settings menu entry */
+  /* Soft and low, so a raised surface reads as raised without a drop shadow shouting about it. */
+  --shadow-1: 0 1px 2px rgba(0,0,0,.14);
+  --shadow-2: 0 4px 16px rgba(0,0,0,.18);
+
+  /* Lines and washes, relative to the editor's own text so they hold on every theme: a hairline, a firmer one for
+     anything raised, and the hover wash. */
+  /* (Mixed with transparent, so the colour space changes nothing but how the value is written out.) */
+  --hair: color-mix(in srgb, var(--text) 8%, transparent);
+  --hair-strong: color-mix(in srgb, var(--text) 12%, transparent);
+  --hair-faint: color-mix(in srgb, var(--text) 5%, transparent);
+  --wash: color-mix(in srgb, var(--text) 6%, transparent);
+  /* A row pointed at takes the editor's own list hover; a search field's fill is a wash of the text. */
+  --row-hover: var(--vscode-list-hoverBackground, var(--wash));
+  --field: color-mix(in srgb, var(--text) 6%, transparent);
+  /* The one filled pill on a page that is not Send: the text colour, with the ground's colour for its words. The
+     words take the side bar's own ground, which is always an opaque colour and always the far end from the text. (They
+     took --surface2, the theme's input background: Cursor's dark themes give that a see-through white, #ffffff0d, and
+     New's words were white on its white fill, 13 Nov.) Made opaque whatever a theme gives, where the editor can (below). */
+  --solid: var(--text);
+  --solid-hover: color-mix(in srgb, var(--text) 86%, #fff);
+  --on-solid: var(--bg);
+  /* A prompt box's ground: a step off the page it sits on, in Work, ChatDGC and a Pip's chat. */
+  --box: color-mix(in srgb, var(--text) 4%, var(--surface));
+  /* The shell a prompt box sits in while something is going on: a faint tint of the text on the page, opaque so its
+     parts can overlap. The bar in its upper part is one line of this height, always. */
+  --shell: color-mix(in srgb, var(--text) 4%, var(--bg));
+  /* A pill on the shell: one more step of the same tint. No stronger: the words that say a kind needs you
+     (--err-text, --need-text) have to stay 4.5:1 on it. */
+  --shell-pill: color-mix(in srgb, var(--text) 4%, transparent);
+  --add-text: var(--good); --del-ink: var(--del-text);
+  --shell-pad: 6px; --tray: 36px;
+  /* A sent prompt's bubble: a quiet raised grey, the same in Work, ChatDGC and a Pip's chat. */
+  --bubble: color-mix(in srgb, var(--text) 9%, var(--surface));
+  /* Three lifts. 0: an inline card, a hairline and no shadow. 1: menus, tips and popovers: a half-pixel ring and one low
+     shadow, the same on dark and light. 2: dialogs, over the scrim, at half strength on a light ground (below). */
+  --lift-1: 0 0 0 .5px var(--hair), 0 8px 16px -4px rgba(0,0,0,.12);
+  --lift-2: 0 2px 6px rgba(0,0,0,.14), 0 24px 48px -16px rgba(0,0,0,.40);
+  --scrim: rgba(0,0,0,.42); --scrim-blur: 2px;
+  /* The prompt box: an inner hairline of light on a dark ground, three soft steps of shadow on a light one (below). */
+  --lift-box: inset 0 0 1px 0 rgba(255,255,255,.2);
+  /* Corners by role, on the scale above: chips and key caps, rows and buttons, cards and menus, dialogs. */
+  --r-chip: var(--r-sm); --r-row: var(--r-md); --r-card: var(--r-xl); --r-menu: var(--r-xl); --r-dialog: var(--r-2xl);
+  --t-dialog: 15px;
+  /* Motion: menus open in 150 ms from 98% and 4 px below, hover and colour in 120 ms, dialogs in 180 ms. Nothing
+     bounces but the side bar's tab names (--ease-spring, below). Reduced motion takes every duration to zero (below). */
+  --ease-out: cubic-bezier(.23,1,.32,1);
+  --dur-hover: 120ms; --dur-menu: 150ms; --dur-dialog: 180ms;
+  /* The sent bubble's soft light: none on the neutral bubble (it was a purple light on a purple tint). */
+  --bubble-grain: transparent;
+  /* The marks of a prompt box and the @ list (media/mentions.css). On a dark ground these are the ones chosen in the box
+     and the bubble; a light theme takes the same effects in darker steps of the same hues (below). */
+  --mark-word: #c7b5ff; --mark-word-shimmer: linear-gradient(105deg,#c7b5ff,#ece4ff,#ad96f4,#d8caff,#c7b5ff);
+  --mark-plugin: #c5a9ff; --mark-icon: #b6a0ff;
+  --mark-plugin-glow: linear-gradient(90deg, transparent, rgba(114,68,213,.24), rgba(121,69,235,.38), rgba(114,68,213,.24), transparent);
+  /* The dock at the foot of the side bar (media/shared/dock.css): a raised neutral ground, a hairline of light inside
+     its top edge, and layered soft shadows. A tile is one more step of the text colour. */
+  --dock-ground: color-mix(in srgb, var(--text) 7%, var(--bg));
+  --dock-tile: color-mix(in srgb, var(--text) 7%, transparent);
+  --dock-tile-hover: color-mix(in srgb, var(--text) 12%, transparent);
+  --dock-lift: inset 0 .5px 0 rgba(255,255,255,.09), 0 0 0 .5px var(--hair-strong), 0 1px 2px rgba(0,0,0,.20), 0 6px 14px -4px rgba(0,0,0,.30), 0 14px 28px -12px rgba(0,0,0,.34);
+  /* Frosted glass (media/main.css, "Frosted glass"): the tab bar and the strip behind the dock lie over the page, which
+     scrolls under them. The glass is a tint of the page's own ground (this much of it, the rest clear) over a blur of
+     what is behind, with no line along its edge (flush with the page; a high contrast theme draws its own border
+     there, main.css). No colour of its own. */
+  --glass-tint: 62%;
+  --glass-filter: blur(18px) saturate(1.6);
+  /* The tabs at the top of the side bar (media/shared/tabs.css): a rounded bar on a soft gradient of the side bar's own
+     grey, a hairline and a low shadow. The tab pointed at and the tab you are on are lit in the accent: the name in the
+     accent's text tone over a soft radial glow of the accent. The glow is a light, never a fill: at its heart it is a
+     fifth of the accent, and it is gone 40 px out. The name turns over on a spring, the one thing here that does. */
+  --tabs-ground: linear-gradient(to bottom, color-mix(in srgb, var(--text) 7%, var(--bg)), color-mix(in srgb, var(--text) 3.5%, var(--bg)));
+  --tabs-lift: inset 0 .5px 0 rgba(255,255,255,.07), 0 0 0 .5px var(--hair-strong), 0 1px 2px rgba(0,0,0,.18), 0 6px 14px -6px rgba(0,0,0,.28);
+  --ease-spring: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
+  --dur-flip: 520ms;
+}
+
+/* On a light ground the pale accent text collapses to 2.6:1, so links and accent marks take the brand's deeper step:
+   5.3:1 on white, and still the brand's hue. */
+body.vscode-light { --link:#6D49E8; --accent-text:#6D49E8; }
+/* #D1902B is 2.7:1 on white. These clear 3:1 (the border and dot: 4.4 on white, 3.6 on the hover grey) and 4.5:1
+   (the words: 6.0 on white, 4.9 on the hover grey). */
+body.vscode-light, body.vscode-high-contrast-light { --need:#A86A12; --need-text:#8F5600; }
+/* Lines added and removed, as words on the bar's pills: the dark theme's green and pink are 1.7:1 and 2.3:1 on a light
+   pill. These are the same hues at 5.4:1 and 5.3:1 there. */
+body.vscode-light, body.vscode-high-contrast-light { --add-text:#0F6B3F; --del-ink:#B3261E; }
+/* The green itself, as a mark (an added line's rail, a dot, a tick) and in the few words that wear it: #5BCB8B is 2.0:1
+   on white. On a light ground it is the same hue, deeper: 5.4:1 on white, 4.6:1 on the input grey. (Forced colours
+   keep the user's own, below.) */
+@media (forced-colors: none) { body.vscode-light, body.vscode-high-contrast-light { --good:#1D7A44; } }
+/* The error red on a light ground: a deeper step for fills and dots, and for words the red removed lines use there
+   (#B3261E, 6.6:1 on white). */
+body.vscode-light { --err:#D93036; --err-text:#B3261E; --err-soft:rgba(217,48,54,.12); }
+/* Seti's own light pair, except the three it ships too pale to clear 3:1 on a light ground. */
+body.vscode-light {
+  --fk-blue:#498ba7; --fk-yellow:#8d8d2d; --fk-orange:#cc6d2e; --fk-green:#6c9438;
+  --fk-violet:#9068b0; --fk-pink:#dd4b78; --fk-red:#b8383d; --fk-neutral:#848a88;
+}
+@supports (color: rgb(from red r g b / 1)) { :root { --on-solid: rgb(from var(--bg) r g b / 1); } }
+/* High contrast light is a light ground too: the pale purple read 2.6:1 on its white. (High contrast dark keeps the
+   pale one, 7.6:1 on its black.) */
+body.vscode-high-contrast-light { --link:#6D49E8; --accent-text:#6D49E8; }
+body.vscode-light, body.vscode-high-contrast-light {
+  --text-2: color-mix(in srgb, var(--text) 72%, transparent); --faint: color-mix(in srgb, var(--text) 72%, transparent);
+  --muted: color-mix(in srgb, var(--text) 72%, var(--bg)); --muted-firm: color-mix(in srgb, var(--text) 80%, transparent);
+  --muted: rgb(from var(--text) max(r, 108) max(g, 108) max(b, 108)); --muted-firm: rgb(from var(--text) max(r, 94) max(g, 94) max(b, 94)); --muted-raised: var(--muted-firm);
+  --dgc-muted: var(--muted); --dgc-quiet: color-mix(in srgb, var(--text) 72%, transparent);
+  --solid-hover: color-mix(in srgb, var(--text) 86%, #000); --home-quiet: var(--text-2);
+  --lift-2: 0 2px 6px rgba(0,0,0,.07), 0 24px 48px -16px rgba(0,0,0,.20);
+  --scrim: rgba(0,0,0,.21);
+  --lift-box: 0 0 0 1px rgba(0,0,0,.04), 0 2px 8px 0 rgba(0,0,0,.04), 0 4px 40px 8px rgba(0,0,0,.024);
+  --dock-ground: color-mix(in srgb, var(--text) 2%, #fff);
+  --tabs-ground: linear-gradient(to bottom, #fff, color-mix(in srgb, var(--text) 3%, #fff));
+  --tabs-lift: inset 0 .5px 0 rgba(255,255,255,.9), 0 0 0 .5px var(--hair-strong), 0 1px 2px rgba(0,0,0,.05), 0 6px 14px -6px rgba(0,0,0,.10);
+  --dock-lift: inset 0 .5px 0 rgba(255,255,255,.9), 0 0 0 .5px var(--hair-strong), 0 1px 2px rgba(0,0,0,.06), 0 6px 14px -4px rgba(0,0,0,.10), 0 14px 28px -12px rgba(0,0,0,.14);
+  --mark-word: #6242d8; --mark-word-shimmer: linear-gradient(105deg,#6242d8,#8a6df0,#4f30c4,#7657e6,#6242d8);
+  --mark-plugin: #5d3cd2; --mark-icon: #6d49e8;
+  --mark-plugin-glow: linear-gradient(90deg, transparent, rgba(124,92,255,.12), rgba(124,92,255,.22), rgba(124,92,255,.12), transparent);
+}
+/* High contrast: a hairline of the text at 8% is no line at all there, so every line is the theme's own border. */
+body.vscode-high-contrast, body.vscode-high-contrast-light {
+  --hair: var(--vscode-contrastBorder, var(--vscode-panel-border, var(--text)));
+  --hair-strong: var(--hair); --hair-faint: var(--hair); --border: var(--hair); --border-strong: var(--hair);
+  /* Quiet text is the theme's own there, as it always was. */
+  --muted: var(--vscode-descriptionForeground, var(--text)); --muted-firm: var(--muted); --dgc-muted: var(--muted); --dgc-quiet: color-mix(in srgb, var(--text) 72%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-hover: 0ms; --dur-menu: 0ms; --dur-dialog: 0ms; --dur-flip: 0ms; }
+}
+/* Windows High Contrast / forced colours: system colours keep the user's chosen palette. */
+@media (forced-colors: active) {
+  :root {
+    --bg:Canvas; --surface:Canvas; --surface2:ButtonFace; --code:Canvas; --term:Canvas;
+    --border:CanvasText; --border-strong:CanvasText;
+    --text:CanvasText; --text-strong:CanvasText; --muted:CanvasText; --faint:GrayText; --text-2:CanvasText;
+    --hair:CanvasText; --hair-strong:CanvasText; --hair-faint:CanvasText; --solid:ButtonText; --solid-hover:ButtonText; --on-solid:ButtonFace; --bubble:Canvas; --box:Canvas;
+    --accent:Highlight; --accent-text:LinkText; --accent-fill:Highlight; --link:LinkText;
+    /* In forced colours the user's palette wins; a hue per file kind is exactly what they turned off. */
+    --fk-blue:CanvasText; --fk-yellow:CanvasText; --fk-orange:CanvasText; --fk-green:CanvasText;
+    --fk-violet:CanvasText; --fk-pink:CanvasText; --fk-red:CanvasText; --fk-neutral:CanvasText;
+    --accent-hover:Highlight; --lav:LinkText;
+    --accent-soft:transparent; --good:CanvasText; --good-soft:transparent; --warn:CanvasText;
+    --need:CanvasText; --need-text:CanvasText;
+    --err:CanvasText; --err-text:CanvasText; --err-soft:transparent;
+    --del:CanvasText; --del-text:CanvasText; --del-soft:transparent;
+  }
+}
+
+/* ---- The button. DGC has one, on every surface (11 Nov: "make this button style standard on our DGC, on all
+   surfaces"): the filled main action, in the text's own colour, one to a card or a view; the hairline-outline secondary;
+   and a text link for the least. One 6 px corner. Two sizes, and each is one box whatever its words (11 Nov: "all
+   buttons sizes should be fixed ... same size and aligned"): 104 by 28 px, and 76 by 22 px where a surface is dense (a
+   card's answers, a row's own buttons), each wide enough for the longest label DGC uses at that size ("Always allow",
+   "Keep planning"; "Allow once", "Mark read"); and one wide size, 152 px, for a view's one long action ("Approve →
+   acceptEdits"). The words are centred; words that still do not fit end in an ellipsis and never widen or wrap the
+   button (they stay its spoken name). A row narrower than its buttons shares its width between them, equally. Pointed at, it steps up 1 px (an outline gains a faint fill and a firmer line; 150 ms in, the
+   shared 120 ms out); pressed, it sinks 1 px below rest (90 ms). A focus ring; dimmed when off; the user's own colours
+   in high contrast (the tokens above); at rest under reduced motion.
+   A fourth role, danger, is for DGC's own confirms that can't easily be undone (turning on Auto mode, removing a
+   system or a server with its saved key, deleting an archived Pip for good): the same box, corner, step and ring, with
+   a red fill, the editor's own error red (its input-validation error border: #BE1100 in the Dark, Light and High
+   Contrast themes, where white words read at about 5.9:1; never DGC's own --err). It takes the place of the normal
+   fill on its view: still one filled button there.
+   A dialog's main action that carries a mark, or whose words do not fit the box, takes the one wide size; words that
+   do not fit that either (a font wider than the one these sizes were measured in: a Mac's own) grow the button to
+   their width, .fit, never wider than its row (src/buttonFit.js gives both where the words vary).
+   A small button whose words do not fit its 76 px ("Check sign-in", "Open report" on a Pip's report card) takes the
+   roomy button's width at the small height (--btn-w-sm-wide), so it lines up with the buttons above it: never cut.
+   Every stylesheet reads these tokens for its buttons; .dgc-btn below is the button itself, for anything new.
+   (Written on the body too: a theme sets its own text and hairline there, and these are made from them.) */
+:root, body {
+  --btn-r: 6px;
+  --btn-h: 28px; --btn-w: 104px; --btn-w-wide: 152px; --btn-pad: 8px;
+  --btn-h-sm: 22px; --btn-w-sm: 76px; --btn-w-sm-wide: var(--btn-w); --btn-pad-sm: 6px;
+  --btn-text: var(--text);
+  --btn-fill: var(--solid); --btn-fill-hover: var(--solid-hover); --btn-on-fill: var(--on-solid);
+  --btn-danger: var(--vscode-inputValidation-errorBorder, #BE1100); --btn-danger-hover: color-mix(in srgb, var(--vscode-inputValidation-errorBorder, #BE1100) 84%, #000); --btn-on-danger: #fff;
+  --btn-line: var(--hair-strong); --btn-line-hover: color-mix(in srgb, var(--text) 38%, transparent);
+  --btn-wash: color-mix(in srgb, var(--text) 6%, transparent);
+  --btn-in: 150ms; --btn-press: 90ms;
+  --btn-move: transform var(--dur-hover) var(--ease-out), background-color var(--dur-hover) var(--ease-out), border-color var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out);
+  --btn-up: translateY(-1px); --btn-down: translateY(1px) scale(.985);
+  --btn-ring: 2px solid var(--vscode-focusBorder, var(--ring));
+}
+@media (prefers-reduced-motion: reduce) { :root, body { --btn-move: none; --btn-up: none; --btn-down: none; --btn-in: 0ms; --btn-press: 0ms; } }
+.dgc-btn {
+  display: inline-block; flex: none; box-sizing: border-box; width: var(--btn-w); max-width: 100%; height: var(--btn-h); min-height: 0; margin: 0; padding: 0 var(--btn-pad);
+  border: 1px solid var(--btn-line); border-radius: var(--btn-r); background: transparent; color: var(--btn-text);
+  font: var(--w-med) var(--t-sm)/calc(var(--btn-h) - 2px) var(--sans); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-decoration: none; cursor: pointer; box-shadow: none; transition: var(--btn-move);
+}
+.dgc-btn.small { width: var(--btn-w-sm); height: var(--btn-h-sm); padding: 0 var(--btn-pad-sm); font-size: var(--t-xs); line-height: calc(var(--btn-h-sm) - 2px); }
+.dgc-btn.wide { width: var(--btn-w-wide); }
+.dgc-btn.fit { width: auto; min-width: min(var(--btn-w-wide), 100%); max-width: 100%; }
+.dgc-btn:hover:not(:disabled) { border-color: var(--btn-line-hover); background: var(--btn-wash); transform: var(--btn-up); transition-duration: var(--btn-in); }
+.dgc-btn:active:not(:disabled) { transform: var(--btn-down); transition-duration: var(--btn-press); }
+.dgc-btn.primary, .dgc-btn.primary:hover:not(:disabled) { border-color: transparent; background: var(--btn-fill); color: var(--btn-on-fill); }
+.dgc-btn.primary:hover:not(:disabled) { background: var(--btn-fill-hover); }
+.dgc-btn.danger, .dgc-btn.danger:hover:not(:disabled) { border-color: transparent; background: var(--btn-danger); color: var(--btn-on-danger); }
+.dgc-btn.danger:hover:not(:disabled) { background: var(--btn-danger-hover); }
+/* (No edge at all, not a clear one: forced colours draw every edge.) */
+.dgc-btn.text, .dgc-btn.text:is(:hover, :active):not(:disabled) { width: auto; padding: 0 5px; border: 0; background: transparent; transform: none; font-weight: var(--w-reg);
+  text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--btn-line-hover); }
+.dgc-btn.text { line-height: var(--btn-h); }
+.dgc-btn.small.text { line-height: var(--btn-h-sm); }
+.dgc-btn.text:hover:not(:disabled) { text-decoration-color: currentColor; }
+.dgc-btn:focus-visible { outline: var(--btn-ring); outline-offset: 2px; }
+.dgc-btn:disabled { opacity: .55; cursor: default; }
+/* High contrast: the user's palette has no red of ours. A danger button is the system's filled button, as the main one is. */
+@media (forced-colors: active) {
+  :root, body { --btn-danger: ButtonText; --btn-danger-hover: ButtonText; --btn-on-danger: ButtonFace; }
+  .dgc-btn { border-color: CanvasText; }
+  .dgc-btn.danger { forced-color-adjust: none; border-color: ButtonText; }
+  /* (The main button too: its words are ButtonFace on ButtonText, and the browser's own plate of Canvas behind words
+     would hide them.) */
+  .dgc-btn.primary { forced-color-adjust: none; border-color: ButtonText; }
+}

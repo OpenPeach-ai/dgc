@@ -1,0 +1,236 @@
+/* "What's new in 0.52" (media/shared/whatsnew.js): a dialog over the side bar, one slide at a time, each a card.
+
+   On top a picture: a soft two-stop backdrop in the slide's own hue (deep and quiet in dark, pale in light; none in
+   high contrast or forced colours, where the reader's colours are kept), and on it, as a glass panel, a still of the
+   thing the slide is about, made of DGC's own parts in their own stylesheets (Home's cards, the Library's rows, a
+   comment's thread, a link's preview card, a turn's steps, the marks, the Pips' faces, the file sheets), playing out
+   its story; × at its top right (28 px, 6 px corners, the shared close glyph) and the dots on its bottom edge. Under it
+   a quiet eyebrow, the title (19 px, semibold, balanced), and rows of an icon, a heading and a muted line. Then the
+   footer under a hairline: the slide's own action on the left, Next (Done) on the right; it never moves between slides.
+
+   It fits the side bar: from the narrowest (170 px) to 560 px wide, never taller than the window (what is above the
+   footer scrolls; the footer stays). The picture has two forms, chosen by the card's width (the script says which,
+   data-form): wide, 16:9, laid out at 480 × 270, two parts side by side; narrow (under 400 px), 4:3, laid out at
+   288 × 216, the one part that tells the story. Each is scaled to the picture, so nothing in it is ever cut and its
+   words stay readable in a 290 px side bar. The buttons are the one family (.dgc-btn: 6 px, 28 px). The lift, corner,
+   scrim and arrival are the shared dialog's (media/shared/dialog.css). The story's motion is the script's (Web
+   Animations): this sheet draws each scene's last frame. */
+.wn-layer { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; box-sizing: border-box; padding: 12px; overflow: hidden; }
+.wn-layer[hidden] { display: none; }
+.wn-dialog { box-sizing: border-box; display: flex; flex-direction: column; width: 100%; max-width: 560px; max-height: 100%; overflow: hidden; background: var(--surface); color: var(--text);
+  container: wn / inline-size; }
+.wn-scroll { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+
+/* ---- the picture ------------------------------------------------------------------------------------------------- */
+/* Each hue's pair: dark (deep, quiet) first, light (pale) below. The Pips' slide takes Core's violet (a Pip's own tint,
+   src/pipProfile.js, mixed into the ground: never the brand's purple, which lives in tokens.css), DGC Browser teal,
+   comments amber, the canvas blue, checklists green, Home and the Library azure (h213, the chart marks'), Work copper;
+   "Also new" a quiet grey. */
+.wn-picture { --wn-a: #353a44; --wn-b: #22252b; --wn-core: #A07ABD;
+  --wn-glass: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.045)); --wn-glass-edge: rgba(255,255,255,.14);
+  --wn-glass-lift: 0 16px 34px -14px rgba(0,0,0,.62), inset 0 1px 0 rgba(255,255,255,.07);
+  position: relative; container: wn-pic / inline-size; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: linear-gradient(150deg, var(--wn-a), var(--wn-b)); }
+.wn-picture[data-hue="violet"] { --wn-a: color-mix(in srgb, var(--wn-core) 26%, #1d1a24); --wn-b: color-mix(in srgb, var(--wn-core) 12%, #17151d); }
+.wn-picture[data-hue="amber"] { --wn-a: #463722; --wn-b: #2a2117; }
+.wn-picture[data-hue="green"] { --wn-a: #243f32; --wn-b: #16261f; }
+.wn-picture[data-hue="azure"] { --wn-a: #1f3853; --wn-b: #152336; }
+.wn-picture[data-hue="teal"] { --wn-a: #1f4747; --wn-b: #142b2c; }
+.wn-picture[data-hue="copper"] { --wn-a: #4a3229; --wn-b: #2b1e19; }
+.wn-picture[data-hue="blue"] { --wn-a: #29325d; --wn-b: #181d3b; }
+body.vscode-light .wn-picture { --wn-a: #f1f2f4; --wn-b: #dfe2e7;
+  --wn-glass: linear-gradient(180deg, rgba(255,255,255,.74), rgba(255,255,255,.52)); --wn-glass-edge: rgba(255,255,255,.92);
+  --wn-glass-lift: 0 16px 34px -14px rgba(0,0,0,.2), 0 0 0 1px rgba(0,0,0,.05); }
+body.vscode-light .wn-picture[data-hue="violet"] { --wn-a: color-mix(in srgb, var(--wn-core) 12%, #fff); --wn-b: color-mix(in srgb, var(--wn-core) 32%, #fff); }
+body.vscode-light .wn-picture[data-hue="amber"] { --wn-a: #fcf3df; --wn-b: #f4e0b9; }
+body.vscode-light .wn-picture[data-hue="green"] { --wn-a: #e6f5ea; --wn-b: #cde9d7; }
+body.vscode-light .wn-picture[data-hue="azure"] { --wn-a: #e3f0fc; --wn-b: #c9dff6; }
+body.vscode-light .wn-picture[data-hue="teal"] { --wn-a: #e0f4f2; --wn-b: #c3e6e3; }
+body.vscode-light .wn-picture[data-hue="copper"] { --wn-a: #faece4; --wn-b: #f1d6c8; }
+body.vscode-light .wn-picture[data-hue="blue"] { --wn-a: #e6e9fc; --wn-b: #cdd4f5; }
+
+/* × on the picture's top right: the old Skip, the shared close glyph, readable on every backdrop. */
+.wn-close { position: absolute; top: 6px; right: 6px; z-index: 2; display: grid; place-items: center; box-sizing: border-box; width: 28px; height: 28px; margin: 0; padding: 0;
+  border: 0; border-radius: var(--btn-r, 6px); background: color-mix(in srgb, var(--surface) 46%, transparent); color: var(--text-strong); cursor: pointer;
+  transition: background-color var(--dur-hover, 120ms) var(--ease-out, ease-out); }
+.wn-close:hover { background: color-mix(in srgb, var(--surface) 78%, transparent); }
+.wn-close svg { display: block; }
+/* (A ring with a halo of the surface under it, so it shows on a deep backdrop and a pale one.) */
+.wn-close:focus-visible, .wn-dot:focus-visible { outline: 2px solid var(--vscode-focusBorder, var(--ring)); outline-offset: 0; box-shadow: 0 0 0 4px color-mix(in srgb, var(--surface) 82%, transparent); }
+
+/* The dots: which slide, and a way to it, on the picture's bottom edge. Small rounded squares (the current one longer), never a pill. */
+.wn-dots { position: absolute; left: 0; right: 0; bottom: 2px; z-index: 2; display: flex; justify-content: center; gap: 2px; pointer-events: none; }
+.wn-dot { box-sizing: border-box; flex: none; width: 15px; height: 20px; margin: 0; padding: 7px 4px; border: 0; border-radius: var(--btn-r, 6px); background: transparent; cursor: pointer; pointer-events: auto; }
+.wn-dot::before { content: ""; display: block; width: 100%; height: 100%; border-radius: 2px; background: color-mix(in srgb, var(--text-strong) 34%, transparent); }
+.wn-dot.on { width: 24px; }
+.wn-dot.on::before { background: var(--text-strong); }
+.wn-dot:hover::before { background: color-mix(in srgb, var(--text-strong) 62%, transparent); }
+.wn-dot.on:hover::before { background: var(--text-strong); }
+@container wn-pic (max-width: 240px) { .wn-dots { bottom: 0; } .wn-dot { height: 14px; padding: 4px 4px; } }
+
+/* ---- the words ---------------------------------------------------------------------------------------------------- */
+.wn-copy { box-sizing: border-box; padding: 16px 20px 18px; }
+.wn-kicker { margin: 0 0 4px; color: var(--muted); font: var(--w-reg, 400) var(--t-sm, 12px)/1.4 var(--sans); }
+.wn-title { margin: 0; color: var(--text-strong); font: 600 19px/1.3 var(--sans); letter-spacing: -.01em; text-wrap: balance; overflow-wrap: break-word; }
+.wn-rows { display: flex; flex-direction: column; gap: 14px; margin: 16px 0 0; padding: 0; list-style: none; }
+.wn-item { display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 12px; align-items: start; }
+.wn-icon { display: block; width: 18px; height: 18px; margin-top: 1px; color: var(--text); }
+.wn-icon svg { display: block; width: 100%; height: 100%; }
+.wn-item-words { min-width: 0; }
+.wn-head { margin: 0; color: var(--text-strong); font: var(--w-med, 500) var(--t-base, 13px)/1.4 var(--sans); overflow-wrap: break-word; }
+.wn-say { margin: 2px 0 0; color: var(--muted); font: var(--w-reg, 400) var(--t-base, 13px)/1.5 var(--sans); overflow-wrap: break-word; }
+
+/* ---- the footer: the slide's action on the left, Next on the right, under a hairline ------------------------------ */
+.wn-foot { flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; padding: 12px 20px 14px; border-top: 1px solid var(--hair-strong); }
+.wn-go { width: auto; min-width: 84px; padding: 0 12px; }
+.wn-go[hidden] { display: none; }
+.wn-next { width: 84px; margin-left: auto; }
+
+/* The narrowest side bar: the rows keep their icons, a little closer; the two buttons stack, Next first, each the
+   dialog's width, and the action's row stays when a slide has none (the footer never moves). */
+@container wn (max-width: 232px) {
+  .wn-copy { padding: 12px 12px 14px; }
+  .wn-title { font-size: 17px; }
+  .wn-rows { gap: 12px; margin-top: 12px; }
+  .wn-item { grid-template-columns: 16px minmax(0, 1fr); column-gap: 8px; }
+  .wn-icon { width: 16px; height: 16px; }
+  .wn-foot { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 28px 28px; padding: 10px 8px 12px; }
+  .wn-next { grid-row: 1; width: 100%; margin: 0; }
+  .wn-go { grid-row: 2; width: 100%; min-width: 0; padding: 0 4px; }
+}
+@media (max-width: 230px) { .wn-layer { padding: 8px; } }
+
+/* ---- the scenes: a still of the thing, laid out at its form's own size and scaled to the picture --------------------- */
+/* The parts are DGC's own, in their own stylesheets (Home's cards, the Library's rows, a comment's thread, a link's
+   preview card, a turn's steps, the marks, the faces, the sheets, the buttons): this only places them on the glass and
+   says each scene's last frame. --wn-k is the picture's width over the form's (the script keeps both); the stage is its
+   own container, so a part's container queries read the still's own width at every size. Nothing in a picture answers
+   the pointer. Nothing in it is written smaller than 11 px, so at 290 px (the narrow form, scaled by .92) every word is
+   10 px or more. */
+.wn-stage { position: absolute; left: 0; top: 0; width: 480px; height: 270px; overflow: hidden; transform-origin: 0 0; scale: var(--wn-k, 1); pointer-events: none;
+  container-type: inline-size; color: var(--text); font: var(--w-reg, 400) var(--t-sm, 12px)/1.4 var(--sans); }
+.wn-glass { position: absolute; inset: 16px 24px 30px; box-sizing: border-box; display: flex; padding: 12px; overflow: hidden;
+  border: 1px solid var(--wn-glass-edge); border-radius: 14px; background: var(--wn-glass); box-shadow: var(--wn-glass-lift); }
+.wn-scene { flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 12px; }
+.wn-scene > * { flex: 1 1 0; min-width: 0; }
+.wn-scene .hc-card { box-sizing: border-box; min-width: 0; }
+.wn-n { display: none; }
+/* One place, two states (a status, a step's mark, its words): the one before is under the one after, and gives way to it. */
+.wn-stage .wn-two { display: grid; align-items: center; }
+.wn-two > * { grid-area: 1 / 1; min-width: 0; }
+.wn-two > .was { opacity: 0; }
+.wn-picture[data-form="narrow"] { aspect-ratio: 4 / 3; }
+.wn-picture[data-form="narrow"] .wn-stage { width: 288px; height: 216px; }
+.wn-picture[data-form="narrow"] .wn-glass { inset: 14px 14px 26px; padding: 10px; border-radius: 12px; }
+.wn-picture[data-form="narrow"] .wn-w { display: none; }
+.wn-picture[data-form="narrow"] .wn-n { display: revert; }
+.wn-stage .hc-li { position: relative; isolation: isolate; cursor: default; }
+.wn-stage .hc-cnt { font-size: 11px; }
+.wn-stage .hc-ch { min-width: 0; }
+.wn-sel { position: absolute; inset: 0; z-index: -1; border-radius: var(--btn-r, 6px); background: var(--wash); }
+.wn-app { display: block; width: 16px; height: 16px; object-fit: contain; }
+.wn-apps { display: flex; gap: 4px; margin-top: 2px; }
+.wn-stage .hc-ico > svg.dgc-icon { display: block; color: var(--text); }
+/* Under reduced motion every part keeps still (its own stylesheet says so too); while the window is hidden, all of it waits. */
+@media (prefers-reduced-motion: reduce) { .wn-stage *, .wn-stage *::before, .wn-stage *::after { animation: none !important; transition: none !important; } }
+.wn-stage.wn-paused *, .wn-stage.wn-paused *::before, .wn-stage.wn-paused *::after { animation-play-state: paused !important; }
+
+/* DGC Browser: its halo (the dock's own), and the sites' rows in the Sites panel's own words. */
+.wn-stage .halo.wn-halo { --size: 20px; --halo-play: paused; display: block; }   /* (at rest, as on the dock: its own motion is more than a transform) */
+.wn-site .yb-site-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* A comment: the doc's own words, the part picked marked; the thread is the rail's own (media/shared/comments.css). */
+.wn-doc-body { display: grid; padding: 2px 6px 6px; }
+.wn-doc-p { grid-area: 1 / 1; margin: 0; color: var(--text); font: var(--w-reg, 400) var(--t-sm, 12px)/1.6 var(--sans); }
+.wn-doc-p.was { opacity: 0; }
+.wn-pick { padding: 1px 0; border-radius: 2px; background: color-mix(in srgb, var(--need) 30%, transparent); color: inherit; }
+.wn-stage .wn-thread { box-sizing: border-box; border-color: var(--border-strong); background: var(--surface); }
+.wn-sug-end { display: grid; align-items: center; }
+.wn-sug-end > * { grid-area: 1 / 1; }
+.wn-sug-end > .was { opacity: 0; }
+.wn-stage .wn-thread .dgc-cm-sug-acts { justify-content: flex-start; flex-wrap: nowrap; }
+.wn-stage .wn-thread .dgc-cm-sug-acts .dgc-btn { width: auto; min-width: 64px; padding: 0 10px; }
+
+/* The canvas: its artboards, each under its own name, pictures of a real design's own boards (media/whatsnew: the
+   desktop one 1440 × 900, the phone one 390 × 844), drawn from the top down: a cover in the frame's own ground draws
+   back off each. The desktop board's picture from before the comment lies over the one after, and gives way to it. */
+.wn-canvas { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.wn-canvas-bar { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.wn-canvas-bar .dgc-btn { width: auto; min-width: 0; gap: 5px; padding: 0 8px; display: inline-flex; align-items: center; }
+.wn-boards { display: flex; align-items: flex-start; justify-content: center; gap: 14px; }
+.wn-board { flex: none; display: flex; flex-direction: column; gap: 4px; width: 236px; }
+.wn-board.phone { width: 68px; }
+.wn-board.phone .wn-board-name { overflow: visible; }
+.wn-board-name { display: flex; gap: 5px; overflow: hidden; color: var(--text); font: var(--w-med, 500) var(--t-xs, 11px)/1.3 var(--sans); white-space: nowrap; }
+.wn-board-size { color: var(--muted); font-weight: var(--w-reg, 400); }
+.wn-board-frame { position: relative; aspect-ratio: 1440 / 900; overflow: hidden; border-radius: 4px; background: var(--surface); box-shadow: 0 0 0 1px var(--border-strong); }
+.wn-board.phone .wn-board-frame { aspect-ratio: 390 / 844; }
+.wn-board-pic { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.wn-board-pic.was { opacity: 0; }
+.wn-cover { position: absolute; inset: 0; background: var(--surface); transform-origin: 50% 100%; scale: 1 0; }
+.wn-pin { position: absolute; left: 2.5%; top: 29%; display: grid; place-items: center; width: 20px; height: 20px; border-radius: var(--btn-r, 6px); background: var(--solid, var(--text-strong)); color: var(--on-solid, var(--surface));
+  box-shadow: 0 2px 6px -1px rgba(0,0,0,.4); }
+.wn-picture[data-form="narrow"][data-scene="canvas"] .wn-glass { padding: 6px 8px; }
+.wn-picture[data-form="narrow"] .wn-board.desktop { width: 228px; }
+
+/* A checklist: an item is a tick box, its title and its status (the checklist's own panel, media/artifact.css .ck-*). */
+.wn-ck-bar { display: block; height: 4px; margin: 2px 6px 6px; overflow: hidden; border-radius: 2px; background: var(--hair-strong); }
+.wn-ck-fill { display: block; width: 66.7%; height: 100%; border-radius: 2px; background: var(--solid, var(--text-strong)); transform-origin: 0 50%; }
+.wn-ck-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.wn-ck-item { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 30px; box-sizing: border-box; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--btn-r, 6px); background: var(--surface); }
+.wn-ck-tick { position: relative; flex: none; box-sizing: border-box; width: 16px; height: 16px; border: 1.5px solid var(--muted); border-radius: 4px; }
+.wn-ck-on { position: absolute; inset: -1.5px; display: grid; place-items: center; border-radius: 4px; background: var(--solid, var(--text-strong)); color: var(--on-solid, var(--surface)); }
+.wn-ck-title { flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--text-strong); font: var(--w-med, 500) var(--t-sm, 12px)/1.3 var(--sans); text-overflow: ellipsis; white-space: nowrap; }
+.wn-ck-item[data-status="Done"] .wn-ck-title { color: var(--muted); }
+.wn-ck-chip { flex: none; padding: 0 6px; border-radius: var(--btn-r, 6px); background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); font: var(--w-med, 500) var(--t-xs, 11px)/18px var(--sans); }
+.wn-ck-line { display: flex; flex-direction: column; gap: 2px; padding: 2px 6px 6px; }
+.wn-ck-label { color: var(--muted); font: var(--w-med, 500) var(--t-xs, 11px)/1.4 var(--sans); }
+.wn-ck-words { color: var(--text); font: var(--w-reg, 400) var(--t-sm, 12px)/1.4 var(--sans); }
+.wn-ck-sum { flex: none; white-space: nowrap; }
+.wn-ck-proof { align-self: flex-start; padding: 2px 6px; border-radius: var(--btn-r, 6px); background: color-mix(in srgb, var(--text) 9%, transparent); font-family: var(--mono); font-size: var(--t-xs, 11px); }
+
+/* Home's own cards, and the Library's own rows. */
+.wn-home { display: flex; flex-direction: column; gap: 8px; }
+.wn-home .hc-chart { grid-template-columns: minmax(0, 1fr); }
+.wn-home .hc-plot { height: 44px; }
+.wn-home .hc-plot .hc-col { transform-origin: 50% 100%; }
+.wn-lib { box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.wn-lib-head { display: flex; align-items: center; gap: 8px; min-height: 22px; margin-bottom: 2px; }
+.dgc-lib .wn-lib-rows { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+.dgc-lib .wn-lib-rows > .lib-row { min-height: 44px; margin: 0; padding: 2px 0; }
+.wn-lib .lib-row-thumb { zoom: .8; }
+.wn-picture[data-form="narrow"] .wn-lib { padding: 0; border: 0; background: transparent; }
+.wn-stage .lib-row-meta { font-size: var(--t-xs, 11px); }
+.wn-star { color: var(--text-strong); }
+
+/* Work: what you typed, a link's preview card (in the flow here: on a page it floats by its link), the turn's steps. */
+.wn-chat { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.wn-said { align-items: flex-end; margin: 0; }
+.wn-stage .dgc-linkcard.wn-link { position: static; box-sizing: border-box; width: auto; max-width: none; margin: 0; opacity: 1; visibility: visible; }
+.wn-stage .wn-plan { box-sizing: border-box; margin: 0; }
+.wn-stage .wn-plan .todos-track { margin-top: 6px; }
+.wn-stage .wn-plan .wn-fill { width: 66.7%; transform-origin: 0 50%; }
+.wn-stage .wn-plan .todo-row { padding: 4px 0; }
+.wn-stage .setting-change-undo { flex: none; white-space: nowrap; }
+.wn-scene-also > .wn-chat { flex-grow: 1.25; }
+.wn-stage .wn-plan .wn-mark { display: flex; align-items: center; height: 20px; }
+.wn-stage .wn-plan li.todo .todo-label.wn-todo { color: var(--text); text-decoration: none; }
+.wn-stage .wn-plan .todo-label { font-size: var(--t-sm, 12px); line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- high contrast and forced colours: no gradient, every edge the reader's own, nothing leans on a tint ------------- */
+body.vscode-high-contrast .wn-picture, body.vscode-high-contrast-light .wn-picture { --wn-glass: var(--surface); --wn-glass-edge: var(--vscode-contrastBorder, var(--text)); --wn-glass-lift: none;
+  background: var(--surface); }
+body.vscode-high-contrast .wn-close, body.vscode-high-contrast-light .wn-close { border: 1px solid var(--vscode-contrastBorder, var(--text)); background: var(--surface); }
+body.vscode-high-contrast .wn-dot::before, body.vscode-high-contrast-light .wn-dot::before { background: transparent; border: 1px solid var(--text); }
+body.vscode-high-contrast .wn-dot.on::before, body.vscode-high-contrast-light .wn-dot.on::before { background: var(--text); }
+@media (forced-colors: active) {
+  .wn-picture { background: Canvas; }
+  .wn-glass { background: Canvas; border-color: CanvasText; box-shadow: none; }
+  .wn-close { border: 1px solid ButtonText; background: ButtonFace; color: ButtonText; }
+  .wn-dot::before { background: Canvas; border: 1px solid CanvasText; }
+  .wn-dot.on::before { background: CanvasText; }
+  .wn-ck-item, .wn-lib { border-color: CanvasText; }
+  .wn-pick, .wn-ck-fill, .wn-ck-on, .wn-pin { forced-color-adjust: none; }
+  .wn-ck-fill { background: Highlight; } .wn-cover { background: Canvas; } .wn-board-frame { box-shadow: 0 0 0 1px CanvasText; }
+  .wn-pick, .wn-ck-on, .wn-pin { background: Highlight; color: HighlightText; }
+  .wn-sel { background: Highlight; opacity: .35; }
+}

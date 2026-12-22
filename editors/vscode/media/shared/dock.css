@@ -1,0 +1,128 @@
+/* The dock at the foot of DGC's side bar (media/shared/dock.js draws and moves it): what you pinned, then "+". A raised
+   neutral bar, centred, on a 12.5 px corner with a hairline of light inside its top edge and layered soft shadows. Each
+   item is a square tile holding its picture: a Pip's face, a session's mark (a Voxel, a chat's Mote), a file's small sheet, a widget's
+   Folio. Pointed at, the tiles swell toward the pointer (they rise out of the bar, which keeps
+   its height) and the one under the pointer is named just above. Under a tile: a quiet dot while it is open in an
+   editor, the accent's dot while it runs; on its corner, the number waiting for you. Tokens from tokens.css; the only
+   purple here is the running dot. */
+.dgc-dock {
+  --dock-s: 34px; --dock-gap: 6px; --dock-pad: 8px;
+  position: relative; z-index: 30; flex: none; box-sizing: border-box; display: flex; flex-direction: row; align-items: flex-end; justify-content: center;
+  width: 100%; padding: 4px 0 8px; pointer-events: none; -webkit-user-select: none; user-select: none;
+}
+.dgc-dock[hidden], .dgc-dock[data-state="aside"], .dgc-dock[data-show="never"] { display: none; }
+.dgc-dock-bar {
+  position: relative; flex: none; box-sizing: border-box; display: flex; align-items: flex-end; gap: var(--dock-gap);
+  height: calc(var(--dock-s) + 14px); padding: 5px var(--dock-pad) 9px; border-radius: var(--r-lg);
+  background: var(--dock-ground); box-shadow: var(--dock-lift); pointer-events: auto;
+}
+/* One item: a button the size of its tile (--s, which the pointer grows). */
+.dgc-dock-item {
+  --s: var(--dock-s); --k: 34;
+  position: relative; flex: none; width: var(--s); height: var(--s); margin: 0; padding: 0; border: 0; border-radius: 28%;
+  background: transparent; color: var(--text-2); cursor: pointer; outline: 0; -webkit-tap-highlight-color: transparent;
+  transition: translate var(--dur-hover) var(--ease-out);
+}
+.dgc-dock-item:active { translate: 0 -2px; }
+.dgc-dock-tile {
+  position: absolute; inset: 0; display: grid; place-items: center; border-radius: 28%;
+  background: var(--dock-tile); box-shadow: inset 0 0 0 .5px var(--hair);
+  transition: background-color var(--dur-hover) var(--ease-out);
+}
+.dgc-dock-item:hover .dgc-dock-tile, .dgc-dock-item[aria-expanded="true"] .dgc-dock-tile { background: var(--dock-tile-hover); }
+.dgc-dock-item:focus-visible .dgc-dock-tile { outline: 1.5px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 1.5px; }
+/* What a tile holds, each about two thirds of it. */
+.dgc-dock-tile [data-mark] { --size: calc(var(--s) * .72); }
+.dgc-dock-face { display: block; width: 84%; height: 84%; line-height: 0; }
+.dgc-dock-face > * { width: 100%; height: 100%; }
+/* A file's sheet, the output card's (filesheet.css, 44 by 56 px), drawn smaller: about a mark's height in the tile. */
+.dgc-dock-sheet { position: absolute; left: 50%; top: 50%; display: block; width: 44px; height: 56px; margin: -28px 0 0 -24px; scale: calc(var(--k) * .0125); }
+.dgc-dock-sheet .dgc-sheet-tag { font-size: 9px; right: -9px; bottom: 6px; }
+/* A Work folder: the maintainer's folder icon (media/shared/folders.css) drawn at 64 px and scaled to the tile as a sheet is, so its
+   sheets, its tab and its label keep their proportions at every tile size. Its label is larger than the icon's own
+   here (a dock tile is small): the start of the folder's name; the whole name is the tile's own name tip. Still: nothing
+   in it lifts on the dock. One that is gone is dimmed. */
+.dgc-dock-folder { position: absolute; left: 50%; top: 50%; display: block; width: 64px; height: 64px; margin: -32px 0 0 -32px; scale: calc(var(--k) * .0125); pointer-events: none; }
+.dgc-dock-folder .folder-icon { --folder-size: 64px; }
+.dgc-dock-folder .folder-icon .folder-label { left: 8%; bottom: 8%; max-width: 84%; padding: 2% 6%; border-radius: 6px; background: hsl(var(--h) 55% 15% / .55); font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+.dgc-dock-item[data-gone] .dgc-dock-tile { opacity: .45; filter: grayscale(.8); }
+/* Keep the shared kind colour at dock size and in both editor themes. */
+.dgc-dock-sheet .dgc-sheet-page { background: var(--sheet-body); }
+@media (forced-colors: active) { .dgc-dock-sheet .dgc-sheet-page { background: Canvas; } }
+.dgc-dock-plus { display: block; width: 46%; height: 46%; }
+/* DGC Browser, always there before "+": the maintainer's Halo (media/icons/browser-halo/halo.css), still until the tile is pointed at
+   or has the keyboard, and never moving under reduced motion. */
+.halo.dgc-dock-halo { --size: calc(var(--s) * .72); --halo-play: paused; display: block; }
+.dgc-dock-item:hover .halo.dgc-dock-halo, .dgc-dock-item:focus-visible .halo.dgc-dock-halo { --halo-play: running; }
+/* (A Pip working in it: the halo moves, as a busy session's mark does; reduced motion keeps it still, halo.css.) */
+.halo.dgc-dock-halo.is-live { --halo-play: running; }
+/* The number waiting for you, on the tile's corner: the text colour, never the accent. */
+.dgc-dock-badge {
+  position: absolute; top: -4px; right: -4px; z-index: 1; box-sizing: border-box; min-width: 14px; height: 14px; padding: 0 3.5px; border-radius: 7px;
+  background: var(--text-strong); color: var(--bg); box-shadow: 0 0 0 1.5px var(--dock-ground);
+  font: var(--w-semi) 9.5px/14px var(--sans); font-variant-numeric: tabular-nums; text-align: center; pointer-events: none;
+}
+/* A new message nobody has read: a small purple dot on the same corner (never a number; the number above wins the
+   corner when something also waits for your okay). The dock's ground rings it, so it reads on any tile. */
+.dgc-dock-new { position: absolute; top: -3px; right: -3px; z-index: 1; box-sizing: border-box; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-text);
+  box-shadow: 0 0 0 1.5px var(--dock-ground); pointer-events: none; }
+body.vscode-light .dgc-dock-new, body.vscode-high-contrast-light .dgc-dock-new { background: var(--accent-fill); }
+/* Under the tile: open in an editor (quiet), or running (the accent). */
+.dgc-dock-dot { position: absolute; left: 50%; bottom: -6.5px; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 62%, transparent); pointer-events: none; }
+.dgc-dock-dot[data-dot="live"] { width: 4px; height: 4px; margin-left: -2px; bottom: -7px; background: var(--accent); }
+body.vscode-light .dgc-dock-dot[data-dot="live"], body.vscode-high-contrast-light .dgc-dock-dot[data-dot="live"] { background: var(--accent-fill); }
+.dgc-dock-sep { flex: none; align-self: flex-end; width: 1px; height: calc(var(--dock-s) * .58); margin: 0 1px calc(var(--dock-s) * .21); background: var(--hair-strong); }
+/* Rearranging (dock.js): the item being carried rides over the others, under the pointer; the others slide one place
+   aside to open the gap where it would land. What it says to a screen reader is kept off screen. */
+.dgc-dock[data-dragging] .dgc-dock-item { transition: transform 180ms var(--ease-out), translate var(--dur-hover) var(--ease-out); }
+.dgc-dock[data-dragging] .dgc-dock-item[data-drag] { z-index: 3; transition: none; cursor: grabbing; }
+.dgc-dock[data-dragging] .dgc-dock-item[data-drag] .dgc-dock-tile { background: var(--dock-tile-hover); box-shadow: inset 0 0 0 .5px var(--hair-strong), var(--lift-1); }
+.dgc-dock[data-dragging] .dgc-dock-bar { cursor: grabbing; }
+.dgc-dock-live { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+/* Nothing pinned yet: "+" and a few quiet words. */
+.dgc-dock-empty { align-self: center; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0 4px 0 2px; color: var(--text-2); font: var(--w-reg) var(--t-xs)/1.2 var(--sans); white-space: nowrap; }   /* (in a narrow side bar its words end in “…”: they ran off the page at 170 px, 14 Nov) */
+/* The name of what is pointed at (or focused from the keyboard), just above it. */
+.dgc-dock-tip {
+  position: absolute; z-index: 2; box-sizing: border-box; max-width: min(240px, calc(100% - 12px)); padding: 5px 9px 6px; border: 1px solid var(--hair); border-radius: var(--r-md);
+  background: var(--raised, var(--surface2)); box-shadow: var(--lift-1); pointer-events: none; text-align: left; -webkit-user-select: none; user-select: none;
+}
+.dgc-dock-tip[hidden] { display: none; }
+.dgc-dock-tip b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere;
+  color: var(--text-strong); font: var(--w-semi) var(--t-xs)/1.35 var(--sans); }
+.dgc-dock-tip span { display: block; margin-top: 1px; color: var(--faint); font: var(--w-reg) var(--t-xs)/1.35 var(--sans); overflow-wrap: anywhere; }
+.dgc-dock-tip span:empty { display: none; }
+
+/* "When I point at the bottom": the dock lies over the page and is away until the pointer reaches the bottom edge (or
+   the keyboard reaches the dock); a short line marks where it is. The page has its full height. */
+.dgc-dock[data-show="hover"] { position: fixed; left: 0; right: 0; bottom: 0; }
+.dgc-dock[data-show="hover"] .dgc-dock-bar { transition: translate 240ms var(--ease-out), opacity 160ms var(--ease-out); }
+.dgc-dock[data-show="hover"]:not([data-up]) .dgc-dock-bar { translate: 0 calc(100% + 16px); opacity: 0; pointer-events: none; }
+.dgc-dock-hint { display: none; }
+.dgc-dock[data-show="hover"] .dgc-dock-hint { display: block; position: absolute; left: 50%; bottom: 3px; width: 36px; height: 3px; margin-left: -18px; border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 60%, transparent); transition: opacity 160ms var(--ease-out); }
+.dgc-dock[data-show="hover"][data-up] .dgc-dock-hint { opacity: 0; }
+
+/* A pin on a row (a session, a chat, a Pip, a Library item): an outline until it is pinned, then filled, and it stays. */
+.dgc-pin { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--control-sm); height: var(--control-sm); margin: 0; padding: 0;
+  border: 0; border-radius: var(--r-sm); background: transparent; color: var(--home-quiet); cursor: pointer;
+  transition: background-color var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out); }
+.dgc-pin > svg { width: 16px; height: 16px; }       /* a row button's glyph is 16 on every surface (media/shared/icons.js) */
+.dgc-pin:hover { color: var(--text-strong); background: var(--wash); }
+.dgc-pin[aria-pressed="true"] { color: var(--text); }
+.dgc-pin:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: -1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dgc-dock-item, .dgc-dock[data-dragging] .dgc-dock-item, .dgc-dock[data-show="hover"] .dgc-dock-bar, .dgc-dock-hint { transition: none; }
+  .dgc-dock-item:active { translate: none; }
+}
+body.vscode-high-contrast .dgc-dock-bar, body.vscode-high-contrast-light .dgc-dock-bar { box-shadow: 0 0 0 1px var(--hair); }
+@media (forced-colors: active) {
+  .dgc-dock-bar { border: 1px solid CanvasText; box-shadow: none; }
+  .dgc-dock-dot, .dgc-dock-dot[data-dot="live"] { forced-color-adjust: none; background: CanvasText; }
+  .dgc-dock-dot[data-dot="live"] { background: Highlight; }
+  .dgc-dock-badge { forced-color-adjust: none; background: CanvasText; color: Canvas; }
+  .dgc-dock-new { forced-color-adjust: none; background: Highlight; box-shadow: 0 0 0 1.5px Canvas; }
+}
+/* With nothing pinned yet the bar is "+" and one line of words: it stays inside a narrow side bar. */
+.dgc-dock-bar:has(> .dgc-dock-empty) { max-width: calc(100% - 8px); min-width: 0; }

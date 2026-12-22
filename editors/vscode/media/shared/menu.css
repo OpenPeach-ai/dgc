@@ -1,0 +1,122 @@
+/* One menu for every "+" and picker: Work's "+", mode, output, model, context and cache menus, ChatDGC's model, output
+   and folder menus, and a Pip's model, context, routines and page menus. Each keeps its own place and size; this is how
+   all of them look. The raised grey with a half-pixel ring and one low shadow, a 15 px corner, 30 px rows on a 10 px corner, small group
+   headings, quiet hints in the UI font and small key caps for real keys, and a 150 ms open from just below.
+   The selected row is a light wash with only its icon in the accent. media/shared/menu.js answers the same keys in all
+   of them. Tokens from media/shared/tokens.css. */
+.dgc-menu {
+  padding: 6px; border: 1px solid var(--hair); border-radius: var(--r-menu);
+  background: var(--raised, var(--surface2)); color: var(--text);      /* (--raised: the raised grey as one opaque colour, where a theme's is see-through: menu.js) */
+  box-shadow: var(--lift-1);
+}
+.dgc-menu .dgc-menu-head {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2);
+  padding: 8px 10px 4px; font: var(--w-semi) var(--t-xs)/1.2 var(--sans); color: var(--faint);
+}
+/* A row: a .dgc-menu-row, or any button straight inside a menu marked .dgc-menu-rows (a Pip's page menus, whose buttons
+   come from general helpers). Selected: checked (a picker), selected (a list) or pressed (the section shown now). */
+/* (The class twice outweighs a page's general button rule, such as the Pips' plain-button look, without !important.) */
+.dgc-menu .dgc-menu-row, .dgc-menu.dgc-menu-rows.dgc-menu-rows > button {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 30px; margin: 0; padding: 0 10px;
+  border: 0; border-radius: var(--r-row); background: transparent; color: var(--text);
+  font: var(--w-reg) var(--t-base)/1.2 var(--sans); text-align: left; cursor: pointer;
+  transition: background-color var(--dur-hover) ease, color var(--dur-hover) ease;
+}
+.dgc-menu :is(.dgc-menu-row, .dgc-menu-rows > button):hover:not(:disabled),
+.dgc-menu :is(.dgc-menu-row, .dgc-menu-rows > button):focus-visible { background: var(--wash); }
+.dgc-menu :is(.dgc-menu-row, .dgc-menu-rows > button):focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: -1px; }
+.dgc-menu :is(.dgc-menu-row, .dgc-menu-rows > button):disabled { cursor: default; opacity: .55; }
+/* A row that is off and says why (its label on hover and on focus): dimmed, no wash under the pointer, still reached by the keyboard. */
+.dgc-menu .dgc-menu-row[aria-disabled="true"] { cursor: default; }
+.dgc-menu .dgc-menu-row[aria-disabled="true"] > * { opacity: .55; }
+.dgc-menu .dgc-menu-row[aria-disabled="true"]:hover { background: transparent; }
+@media (forced-colors: active) { .dgc-menu .dgc-menu-row[aria-disabled="true"] { color: GrayText; } .dgc-menu .dgc-menu-row[aria-disabled="true"] > * { opacity: 1; } }
+.dgc-menu :is(.dgc-menu-row, .dgc-menu-rows > button):is(.is-selected, [aria-checked="true"], [aria-selected="true"], [aria-pressed="true"]) {
+  background: var(--wash); color: var(--text-strong);
+}
+.dgc-menu.dgc-menu-rows > hr { height: 1px; margin: 4px 6px; border: 0; background: var(--hair); }
+.dgc-menu .dgc-menu-icon {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px;
+  color: var(--muted); font-size: 15px; transition: color var(--dur-hover) ease;
+}
+.dgc-menu .dgc-menu-row:hover:not(:disabled) .dgc-menu-icon { color: var(--text); }
+.dgc-menu .dgc-menu-row:is(.is-selected, [aria-checked="true"], [aria-selected="true"]) .dgc-menu-icon { color: var(--accent-text); }
+/* The name keeps its width (it shrinks only when it alone is too long); the hint takes the room that is left, and is the
+   one cut short. A shrink shared between them, however weighted, cut "Auto" to "A…" by half a pixel. */
+.dgc-menu .dgc-menu-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A long name, while its row is pointed at or focused (DgcMenu.slide): it slides to show its end, pauses, and back. */
+.dgc-menu .dgc-menu-label.is-sliding { text-overflow: clip; animation: dgc-menu-slide var(--dgc-slide-time, 3s) ease-in-out var(--dgc-slide-delay, .35s) infinite alternate both; }
+@keyframes dgc-menu-slide { 0%, 12% { text-indent: 0; } 88%, 100% { text-indent: var(--dgc-slide, 0px); } }
+@media (prefers-reduced-motion: reduce) { .dgc-menu .dgc-menu-label.is-sliding { animation: none; text-overflow: ellipsis; } }
+.dgc-menu .dgc-menu-hint {
+  flex: 1 1 0%; min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: var(--w-reg) var(--t-sm)/1.2 var(--sans); color: var(--faint); text-align: right;
+}
+/* A row with one quiet line under its name, which may wrap (a Pip's level and what it means). Its name, line and check
+   start at the top. */
+.dgc-menu .dgc-menu-row.dgc-menu-row-sub { align-items: flex-start; padding-block: 7px; }
+.dgc-menu .dgc-menu-row-sub .dgc-menu-icon { height: 17px; }
+.dgc-menu .dgc-menu-words { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dgc-menu .dgc-menu-sub { font: var(--w-reg) var(--t-sm)/1.35 var(--sans); color: var(--muted); white-space: normal; }
+/* A picker's check: drawn on every row, shown on the chosen one, so no row moves when the choice does. */
+.dgc-menu .dgc-menu-check { flex: none; width: 14px; height: 14px; margin: 2px 0 0 auto; color: var(--accent-text); visibility: hidden; }
+.dgc-menu .dgc-menu-row[aria-checked="true"] .dgc-menu-check { visibility: visible; }
+.dgc-menu kbd, .dgc-menu .dgc-key {
+  display: inline-block; min-width: 18px; padding: 1px 5px; border: 1px solid var(--hair-strong); border-radius: var(--r-chip);
+  background: var(--wash); font: var(--w-med) var(--t-xs)/1.3 var(--sans); color: var(--muted); text-align: center;
+}
+.dgc-menu .dgc-menu-div { height: 1px; margin: 4px 6px; background: var(--hair); }
+/* A model row and its ⋯ (D14). The row keeps the whole width; the ⋯ is a quiet square over its right end, seen while the
+   row is hovered or focused (always on a touch screen, and while its choices are open). At rest the row's Main or
+   Fallback word sits at that same end, so the words line up at the edge on every row; while the ⋯ shows, the word moves
+   just left of it and stays in sight (hidden, the Fallback just chosen vanished as focus stayed on its ⋯). Its choices
+   open as two short rows under the model, indented. */
+.dgc-menu .dgc-menu-item { position: relative; display: flex; align-items: center; }
+.dgc-menu .dgc-menu-item > .dgc-menu-row { flex: 1 1 auto; min-width: 0; }
+.dgc-menu .dgc-menu-more {
+  position: absolute; top: 50%; right: 2px; transform: translateY(-50%);
+  display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; margin: 0;
+  padding: 0; border: 0; border-radius: var(--r-row); background: transparent; color: var(--muted); cursor: pointer;
+  opacity: 0; transition: background-color var(--dur-hover) ease, color var(--dur-hover) ease;
+}
+/* It fades in, and goes at once: the row's room for it goes at once too, so a fade-out let the row's word slide under it
+   for a moment (seen 9 Nov). */
+/* (Seen by the keyboard's focus, not by any focus: a row just made the fallback kept the focus on its ⋯, so the
+   Fallback row showed its ⋯ always while every other row showed it on hover: live round 1, 14 Nov.) */
+.dgc-menu .dgc-menu-item:is(:hover, :has(:focus-visible)) > .dgc-menu-more, .dgc-menu .dgc-menu-more[aria-expanded="true"] {
+  opacity: 1; transition: opacity var(--dur-hover) ease, background-color var(--dur-hover) ease, color var(--dur-hover) ease; }
+.dgc-menu .dgc-menu-item:is(:hover, :has(:focus-visible)) > .dgc-menu-row,
+.dgc-menu .dgc-menu-item:has(> .dgc-menu-more[aria-expanded="true"]) > .dgc-menu-row { padding-right: 34px; }
+.dgc-menu .dgc-menu-more:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--wash); color: var(--text); }
+.dgc-menu .dgc-menu-more:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--accent)); outline-offset: -1px; }
+@media (hover: none) {
+  .dgc-menu .dgc-menu-more { opacity: 1; }
+  .dgc-menu .dgc-menu-item > .dgc-menu-row { padding-right: 34px; }
+  .dgc-menu .dgc-menu-item > .dgc-menu-row .dgc-menu-pill { margin-right: 0; }
+}
+.dgc-menu .dgc-menu-choices { display: flex; flex-direction: column; margin: 0 0 2px 30px; padding-left: 6px; border-left: 1px solid var(--hair); }
+.dgc-menu .dgc-menu-choices .dgc-menu-row { min-height: 26px; font-size: var(--t-sm); }
+/* Main and Fallback: small words at the row's end. Main in the accent, Fallback a quiet grey: a fallback that is set is
+   nothing wrong, and red is for errors (the prompt box turns red only while the fallback is the one answering). */
+.dgc-menu .dgc-menu-pill {
+  flex: none; margin-left: auto; padding: 0 6px; border: 1px solid var(--hair-strong); border-radius: 999px;
+  font: var(--w-med) var(--t-xs)/15px var(--sans); color: var(--muted); white-space: nowrap;
+}
+.dgc-menu .dgc-menu-pill + .dgc-menu-pill { margin-left: 4px; }
+.dgc-menu .dgc-menu-pill-main { color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.dgc-menu .dgc-menu-pill-fallback { color: var(--muted); border-color: var(--hair-strong); }
+@media (prefers-reduced-motion: no-preference) {
+  .dgc-menu:not([hidden]) { animation: dgc-menu-in var(--dur-menu) var(--ease-out); transform-origin: bottom left; }
+  .dgc-menu.from-right:not([hidden]), .cf-right .dgc-menu:not([hidden]) { transform-origin: bottom right; }
+}
+@keyframes dgc-menu-in { from { opacity: 0; transform: translateY(4px) scale(.98); } }
+@media (forced-colors: active) {
+  .dgc-menu { border-color: CanvasText; box-shadow: none; }
+  .dgc-menu :is(.dgc-menu-row, .dgc-menu-rows > button):is(.is-selected, [aria-checked="true"], [aria-selected="true"], [aria-pressed="true"]) {
+    forced-color-adjust: none; background: Highlight; color: HighlightText;
+  }
+  .dgc-menu :is(.dgc-menu-row, .dgc-menu-rows > button):is(.is-selected, [aria-checked="true"], [aria-selected="true"], [aria-pressed="true"]) * { color: inherit; }
+  .dgc-menu kbd, .dgc-menu .dgc-key { border-color: CanvasText; }
+}
+/* A menu is a raised ground: its quiet words take the firmer grey (tokens.css, --muted-firm). */
+.dgc-menu { --muted: var(--muted-raised, var(--muted-firm)); }

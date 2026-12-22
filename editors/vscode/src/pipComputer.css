@@ -1,0 +1,363 @@
+/* A Pip's computer, in an editor tab: one slim bar with the Pip and the screen's tools, then its screen (or its three apps). */
+:root{color-scheme:light dark;font-family:var(--vscode-font-family,system-ui);font-size:var(--vscode-font-size,13px);color:var(--vscode-foreground);background:var(--vscode-editor-background);
+ --line:var(--vscode-panel-border,rgba(128,128,128,.28));--muted:var(--vscode-descriptionForeground,#8b8b8b);--surface:var(--vscode-sideBar-background,rgba(127,127,127,.06));
+ --mono:var(--vscode-editor-font-family,ui-monospace,SFMono-Regular,Menlo,monospace)}
+*{box-sizing:border-box}
+body{margin:0;padding:0;height:100vh;background:var(--vscode-editor-background)}
+#app{display:flex;flex-direction:column;height:100%;min-height:0}
+button{font:inherit;color:var(--vscode-button-foreground,#fff);background:var(--accent);border:0;border-radius:6px;padding:6px 12px;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,.pc-screen:focus-visible{outline:2px solid var(--vscode-focusBorder,var(--accent));outline-offset:2px}
+.pc-quiet{color:var(--vscode-foreground);background:transparent;border:1px solid var(--line)}
+input{font:inherit;color:var(--vscode-input-foreground);background:var(--vscode-input-background);border:1px solid var(--vscode-input-border,var(--line));border-radius:6px;padding:6px 9px;min-width:0}
+/* One slim bar, so the screen gets the room (0.52): the Pip's small face, "Pip · Computer" and its state in one line,
+   the screen's tools, the bell for what waits, then Full screen, Stop computer and "…". One row, 36 px, at any width:
+   what a narrow tab has no room for goes into "…" by tiers (data-tier, set by fitBar in pipComputerClient.js):
+   1 the tools keep their marks and lose their words; 2 the state's words go;
+   3 Stop computer goes into "…"; 4 Fit and 100% too, and the title may be cut short (the Pip's name goes first, then
+   the computer's name is cut; its Portal stays); 5 the title and the other tools too. */
+.pc-topbar{position:relative;z-index:7;flex:none;display:flex;align-items:center;gap:6px;height:36px;padding:0 8px;border-bottom:1px solid var(--hair);white-space:nowrap}
+.pc-ident{flex:0 1 auto;min-width:0;display:flex;align-items:center;gap:8px}
+.pc-header{flex:0 1 auto;min-width:0;display:flex;align-items:center;gap:7px}
+.pc-face{width:22px;height:22px;flex:none}
+.pc-title{flex:0 1 auto;min-width:0;display:flex;align-items:baseline;gap:8px}
+/* The title is a row: the Pip's name, the Portal, the computer's name, each in the middle of the row's height (a
+   mark set in a line of text sits on the letters' baseline, low of their middle). The computer's name gives way first. */
+.pc-title h1{flex:0 1 auto;min-width:0;max-width:260px;margin:0;font-size:var(--t-base);font-weight:600;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;white-space:nowrap}
+.pc-pip-name{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pc-computer-name{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* This computer's own mark, the maintainer's Portal (media/shared/portal.css), 18 px as its sheet sets it for a tab: after
+   the Pip's name and before the computer's, where the " · " was (which stays in the words, unseen). */
+.pc-sep{display:none}
+.pc-portal{display:inline-flex;flex:none;margin:0 5px 0 6px;line-height:0;vertical-align:middle}
+/* No room for the whole title (fitBar): the Pip's name gives way, since its face says which Pip. */
+.pc-topbar[data-title="computer"] .pc-pip-name{display:none}
+.pc-topbar[data-title="computer"] .pc-portal{margin-left:0}
+.pc-portal [data-mark]{--size:18px;vertical-align:top}
+/* "Showing <Portal> Wren in another tab": one row, the Portal in the middle of the words' height. */
+.pc-overlay-card p:has(>.pc-portal){display:flex;flex-wrap:wrap;align-items:center;justify-content:center}
+.pc-overlay-card .pc-portal{margin:0 5px}
+@media(forced-colors:active){.pc-portal [data-mark],.pc-portal [data-mark] *{forced-color-adjust:none}}
+.pc-status{flex:0 1 auto;min-width:0;margin:0;color:var(--muted);font-size:var(--t-sm);overflow:hidden;text-overflow:ellipsis}
+/* The bell, or "X is using it", says the state: its own words stay for a screen reader. */
+.pc-said .pc-status,.pc-topbar:not([data-tier="0"],[data-tier="1"]) :is(.pc-status,.pc-using){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.pc-end{flex:none;display:flex;align-items:center;gap:6px}
+.dgc-btn.small.pc-stop{width:auto}
+.dgc-btn.pc-tool.pc-more{display:none}
+.pc-topbar:is([data-tier="3"],[data-tier="4"],[data-tier="5"]) .dgc-btn.pc-tool.pc-more{display:inline-flex}
+.pc-topbar:is([data-tier="3"],[data-tier="4"],[data-tier="5"]) .pc-stop{display:none}
+.pc-topbar:is([data-tier="4"],[data-tier="5"]) .pc-seg{display:none}
+.pc-topbar[data-tier="5"] :is(.pc-title,#pc-size,#pc-keys,#pc-clip,#pc-files){display:none}
+.pc-topbar:not([data-tier="0"]) .dgc-btn.pc-tool:not(.pc-seg *){padding:0 5px}
+.pc-topbar:not([data-tier="0"]) .pc-tool-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* Measuring (fitBar): every part at its own width, so a tier is chosen before anything is cut short. */
+.pc-measure>*,.pc-measure .pc-ident>*,.pc-measure .pc-title>*,.pc-measure .pc-using{flex:none}
+.pc-measure[data-tier="4"] .pc-title h1{max-width:56px}
+.pc-more-menu{position:absolute;z-index:8;top:calc(100% + 2px);right:8px;min-width:176px;max-width:calc(100% - 16px)}
+/* What waits for you, in the bar: a bell with how many (nothing at none), right before Full screen. It hides the
+   notification drawer and brings it back. A new card wiggles it once (pipComputerClient.js: never under reduced motion).
+   The count is the text's own colour, never purple. */
+.pc-bell-slot{flex:none;display:flex}.pc-bell-slot:empty{display:none}
+.dgc-btn.small.pc-tool.pc-bell{flex:none;gap:4px;padding:0 6px}
+.pc-bell-mark{display:grid;transform-origin:50% 12%}
+.pc-bell-mark svg{width:14px;height:14px}
+.pc-bell-count{flex:none;min-width:15px;height:15px;padding:0 4px;border-radius:var(--r-full);background:var(--solid);color:var(--on-solid);font-size:10px;font-weight:var(--w-semi);line-height:15px;text-align:center;font-variant-numeric:tabular-nums}
+/* A small close button, on a panel's head and on a note. */
+.pc-x{flex:none;display:grid;place-items:center;width:22px;height:22px;padding:0;border-radius:6px;background:transparent;color:var(--muted)}
+.pc-x:hover{background:var(--wash);color:var(--text)}
+/* Over the screen, never above it: a sheet from the bar, or a panel at the right when the tab is wide. The screen keeps
+   its size and place underneath. */
+.pc-float{position:absolute;z-index:4;top:0;left:8px;right:8px;max-height:min(72%,calc(100% - 8px));overflow:auto;border:1px solid var(--hair-strong);border-top:0;border-radius:0 0 12px 12px;
+ background:var(--vscode-editorWidget-background,var(--vscode-editor-background));color:var(--vscode-foreground);box-shadow:0 10px 28px rgba(0,0,0,.28)}
+.pc-float:empty,.pc-float[hidden]{display:none}
+.pc-float-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px 4px 10px;background:inherit;font-size:var(--t-sm)}
+.pc-float-head strong{font-weight:600}
+@media(min-width:900px){.pc-float{top:8px;left:auto;width:380px;max-height:calc(100% - 16px);border-top:1px solid var(--hair-strong);border-radius:12px}}
+/* What the tab says, at the foot of the screen. */
+.pc-notes{position:absolute;z-index:4;left:8px;bottom:8px;max-width:min(520px,calc(100% - 16px));display:grid;gap:6px;justify-items:start}
+.pc-notes>div{display:grid;gap:6px;justify-items:start}.pc-notes>div:empty{display:none}
+.pc-note,.pc-notes .pc-apps,.pc-notes .pc-restart{display:flex;align-items:center;gap:8px;margin:0;padding:6px 8px 6px 10px;border:1px solid var(--hair-strong);border-radius:10px;font-size:var(--t-sm);
+ background:var(--vscode-editorWidget-background,var(--vscode-editor-background));color:var(--vscode-foreground);box-shadow:0 6px 18px rgba(0,0,0,.24)}
+.pc-note p{margin:0;min-width:0;overflow-wrap:anywhere}
+.pc-icon{display:inline-grid;place-items:center;width:18px;font-family:var(--mono);font-size:12px;opacity:.85}
+.pc-pane{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px;padding:12px 16px;overflow:auto}
+.pc-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pc-bar input{flex:1}
+.pc-screen{position:relative;flex:1;min-height:200px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;background:#0b0b0d;overflow:hidden}
+.pc-screen-closed{display:flex;flex-direction:column;justify-content:center;gap:12px}
+.pc-screen img{display:block;max-width:100%;max-height:100%;cursor:crosshair}
+.pc-muted{color:var(--muted);margin:0}.pc-hint{font-size:12px}
+.pc-error{margin:8px 16px 0;color:var(--vscode-errorForeground,#f14c4c)}.pc-pane .pc-error{margin:0}
+.pc-notice{margin:8px 16px 0;color:var(--muted)}
+.pc-crumbs{display:flex;align-items:center;gap:4px;flex:1;min-width:0;overflow:hidden}.pc-crumb{color:var(--vscode-foreground);background:transparent;padding:3px 5px}
+.pc-add{cursor:pointer;border:1px solid var(--line);border-radius:6px;padding:6px 12px}
+/* Big files (Pips API 87): Add file… and Save to this computer… are the shared button, as wide as their words; a copy
+   under way is a quiet row in the list. */
+.dgc-btn.small.pc-add-big,.dgc-btn.small.pc-save-big,.dgc-btn.small.pc-remove-big{width:auto;flex:none}
+.pc-preview>.pc-bar:has(.pc-save-big)>strong{flex:1 1 120px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc-files .pc-error{overflow-wrap:anywhere}
+li.pc-copying{box-sizing:border-box;color:var(--muted)}li.pc-copying:hover{background:transparent}
+li.pc-copying .pc-size{font-style:italic}
+.pc-split{display:grid;grid-template-columns:minmax(180px,280px) minmax(0,1fr);gap:12px;flex:1;min-height:0}
+.pc-list{list-style:none;margin:0;padding:0;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.pc-file{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:6px;width:100%;text-align:left;color:var(--vscode-foreground);background:transparent;border-radius:0;padding:6px 8px}
+.pc-file:hover{background:var(--vscode-list-hoverBackground,rgba(127,127,127,.12))}.pc-file.active{background:var(--vscode-list-activeSelectionBackground,color-mix(in srgb,var(--accent) 22%,transparent))}
+.pc-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pc-size{color:var(--muted);font-variant-numeric:tabular-nums;font-size:12px}
+.pc-list .pc-muted{padding:10px}
+.pc-preview{min-width:0;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.pc-text,.pc-run pre{font-family:var(--mono);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:10px;border-radius:8px;background:var(--surface);border:1px solid var(--line)}
+.pc-image{max-width:100%;border-radius:8px}
+.pc-terminal{gap:8px}
+.pc-log{flex:1;min-height:0;overflow:auto;display:grid;align-content:start;gap:10px;font-family:var(--mono);font-size:12px;padding:10px;border-radius:8px;background:#0b0b0d;color:#e6e6e6}
+.pc-log .pc-muted{font-family:var(--vscode-font-family,system-ui)}
+.pc-run{display:grid;gap:4px}.pc-prompt{margin:0}.pc-who{color:var(--lav)}.pc-run pre{background:transparent;border:0;padding:0;color:inherit}.pc-exit{margin:0;color:#ff8a80}
+#pc-run input{font-family:var(--mono)}
+/* The desktop: the one wallpaper the full desktop wears (16 Nov), its teal version by day and its dark grey one at night
+   (body.pc-night, by this computer's clock: pipComputerClient.js), apps in windows, a dock. */
+.pc-desktop{position:relative;flex:1;min-height:0;overflow:hidden;
+ background:#0a2a30 url("../media/pips/computer-wallpaper-light.jpg") center/cover no-repeat}
+.pc-night .pc-desktop{background:#111214 url("../media/pips/computer-wallpaper-dark.jpg") center/cover no-repeat}
+.pc-window{position:absolute;inset:14px 14px 72px;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;
+ background:var(--vscode-editor-background);border:1px solid rgba(0,0,0,.25);box-shadow:0 14px 44px rgba(0,0,0,.38),0 2px 8px rgba(0,0,0,.2)}
+.pc-window.pc-note{inset:auto 14px 72px;padding:14px 16px}
+.pc-titlebar{display:flex;align-items:center;gap:8px;height:34px;flex:none;padding:0 4px 0 12px;background:var(--surface);border-bottom:1px solid var(--line)}
+.pc-titlebar strong{font-size:12px;font-weight:600}
+.pc-win-icon{display:grid;place-items:center}
+.pc-win-sub{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:12px}
+.pc-win-buttons{display:flex;gap:2px}
+.pc-win-button{width:28px;height:26px;padding:0;border-radius:6px;background:transparent;color:var(--vscode-foreground);font-size:15px;line-height:1}
+.pc-win-button:hover{background:var(--vscode-toolbar-hoverBackground,rgba(127,127,127,.18))}
+.pc-window-body{flex:1;min-height:0;display:flex}
+.pc-window-body>.pc-pane{flex:1}
+.pc-dock{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:8px;padding:6px 9px;border-radius:14px;
+ background:rgba(255,255,255,.3);border:1px solid rgba(255,255,255,.45);box-shadow:0 8px 28px rgba(0,0,0,.28);backdrop-filter:blur(14px)}
+/* The dock's glass follows the wallpaper, not the editor's theme: light by day, dark at night, as on the full desktop. */
+.pc-night .pc-dock{background:rgba(28,29,33,.46);border-color:rgba(255,255,255,.22)}
+.vscode-high-contrast .pc-dock{border-color:var(--vscode-contrastBorder,rgba(255,255,255,.6))}
+/* Each app's picture: the very one the full desktop's dock wears (media/pips/apps = dgc/desktop_assets). */
+.pc-app-picture{display:block;flex:none;background:center/contain no-repeat;pointer-events:none}
+.pc-app-picture[data-pic="browser"]{background-image:url("../media/pips/apps/browser.png")}
+.pc-app-picture[data-pic="files"]{background-image:url("../media/pips/apps/files.png")}
+.pc-app-picture[data-pic="terminal"]{background-image:url("../media/pips/apps/terminal.png")}
+.pc-dock-app{position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:10px;background:transparent;transition:transform .14s ease}
+.pc-dock-app:hover{transform:translateY(-3px);background:rgba(255,255,255,.12)}
+.pc-dock-app.open::after{content:"";position:absolute;bottom:-4px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:rgba(255,255,255,.95);box-shadow:0 0 2px rgba(0,0,0,.4)}
+.pc-dock-app.active{background:rgba(255,255,255,.18)}
+@media(max-width:620px){.pc-split{grid-template-columns:minmax(0,1fr)}.pc-window{inset:8px 8px 66px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}.pc-dock-app{transition:none}.pc-dock-app:hover{transform:none}}
+/* The full screen: the Pip's real desktop, scaled to fit its tab with its shape kept, with a note over it when needed.
+   The band a wider or taller tab leaves is the page's own ground (it was a grey, #3a3a3f), and the tab drops the
+   editor's side gutter so the screen runs edge to edge. At 100% the viewer shows real pixels and scrolls. */
+body.pc-screen-mode{padding:0}
+.pc-stage{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;background:var(--vscode-editor-background)}
+.pc-stage:fullscreen{width:100vw;height:100vh}
+.pc-stage::backdrop{background:var(--vscode-editor-background)}
+/* The editor may refuse the browser's full screen: then the screen and its bar take the whole tab. */
+.pc-fill .pc-stage{position:fixed;inset:0;z-index:5}
+/* The real screen's band is the editor's own ground by day and by night: the night wallpaper rule is the tab's own
+   desktop's, never the live screen's (seen 16 Nov after 19:00). */
+.pc-live,.pc-night .pc-live{background:var(--vscode-editor-background)}
+/* The screen's tools, in the one bar: the shared small button, words beside each mark while there is room. */
+.pc-tools{position:relative;flex:1 0 auto;align-self:stretch;display:flex;align-items:center;gap:6px}
+.dgc-btn.pc-tool{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:5px;width:auto;min-width:26px;padding:0 7px;overflow:visible}
+.pc-tool svg{flex:none;display:block}
+.pc-tool[aria-pressed="true"],.pc-tool[aria-expanded="true"]{background:var(--wash);border-color:var(--btn-line-hover);color:var(--text-strong)}
+/* Fit and 100% are the shared pair (src/screenView.css), the same as DGC Browser's. */
+.pc-tools-end{flex:1 1 0;min-width:0}.pc-measure .pc-tools-end{flex:none}
+.pc-using{color:var(--muted);font-size:var(--t-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* Something new was copied there: one small live mark on Clipboard. */
+.pc-dot{position:absolute;top:-3px;right:-3px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.pc-size-menu{position:absolute;z-index:6;min-width:176px;max-width:calc(100% - 16px)}
+.pc-restart{flex-wrap:wrap}
+.pc-restart span{flex:1 1 180px;min-width:0}
+/* A panel (Files, Keyboard, Clipboard) floats over the screen (.pc-float above); a tall one scrolls in its own box. */
+.pc-panel{padding:4px 10px 10px}
+/* Files under the live screen: the same list, folder and buttons as the Files window, in the panel's own room. */
+.pc-files-panel{display:flex;flex-direction:column;gap:8px;font-size:var(--t-sm)}
+.pc-files-panel .pc-split{flex:none;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.pc-files-panel .pc-list{max-height:132px}
+.pc-files-panel .pc-preview{max-height:132px}
+.pc-files-panel .pc-text{max-height:64px;overflow:auto}
+.pc-files-panel .pc-image{max-height:64px;align-self:flex-start}
+.pc-files-panel>.pc-muted,.pc-files-panel .pc-preview>.pc-muted{font-size:var(--t-xs)}
+.pc-add-off{opacity:.5;pointer-events:none}
+.pc-keys-panel{display:flex;flex-wrap:wrap;gap:5px}
+.pc-key-break{flex-basis:100%;height:0}
+.dgc-btn.pc-key{width:auto;min-width:34px;padding:0 7px;font-family:var(--mono);font-size:var(--t-xs)}
+.pc-clip-panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}
+.pc-clip-half{display:flex;flex-direction:column;gap:6px;min-width:0}
+.pc-clip-head{font-size:var(--t-xs);font-weight:600;color:var(--faint)}
+.pc-clip-panel textarea,.pc-there{box-sizing:border-box;width:100%;height:58px;margin:0;padding:6px 8px;border:1px solid var(--hair-strong);border-radius:6px;resize:none;overflow:auto;
+ font:12px/1.45 var(--mono);color:var(--vscode-input-foreground,var(--text));background:var(--vscode-input-background,transparent);white-space:pre-wrap;overflow-wrap:anywhere}
+.pc-there{background:transparent}
+.pc-there-none{height:58px;font-size:var(--t-sm)}
+.pc-clip-more{font-size:var(--t-xs)}
+.pc-clip-panel textarea:focus-visible,.pc-there:focus-visible{outline:var(--btn-ring);outline-offset:1px}
+.pc-clip-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.pc-clip-note{flex:1 1 120px;min-width:0;font-size:var(--t-sm);color:var(--muted)}
+.pc-clip-bad{color:var(--vscode-errorForeground,#f14c4c)}
+@media(max-width:560px),(min-width:900px){.pc-clip-panel{grid-template-columns:minmax(0,1fr)}.pc-files-panel .pc-split{grid-template-columns:minmax(0,1fr)}.pc-files-panel .pc-list,.pc-files-panel .pc-preview{max-height:96px}}
+.pc-vnc{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.pc-vnc>div{width:100%!important;height:100%!important;background:transparent!important}
+.pc-overlay{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.pc-overlay>*{pointer-events:auto}
+.pc-overlay-note{color:#f3f3f5;background:rgba(20,20,24,.6);padding:8px 14px;border-radius:10px;margin:0}
+.pc-overlay-card{display:grid;gap:10px;justify-items:center;max-width:460px;text-align:center;color:#f3f3f5;background:rgba(20,20,24,.75);padding:16px 20px;border-radius:12px}
+.pc-overlay-card p{margin:0}
+.pc-overlay-badge{align-self:start;margin:12px 0 0;color:#fff;background:color-mix(in srgb,var(--accent) 85%,transparent);padding:6px 12px;border-radius:999px;font-size:12px;pointer-events:none}
+/* While the notification drawer shows, the banner keeps clear of it (placeBadge in pipComputerClient.js measures and
+   says where): at the screen's left, as wide as the room before the drawer, its words on as many lines as they need;
+   under the drawer where that room is too narrow; not drawn while there is no room under it either. */
+.pc-overlay-badge[data-place=left]{justify-self:start;margin-left:12px;border-radius:14px}
+.pc-overlay-badge[data-place=under]{margin-left:8px;margin-right:8px;border-radius:14px}
+.pc-overlay-badge[data-place=none]{visibility:hidden}
+.pc-setup{display:flex;flex-direction:column;gap:4px}
+.pc-setup strong{font-weight:600}
+.pc-setup-step{font-variant-numeric:tabular-nums}
+.pc-setup-bar{display:block;height:6px;max-width:420px;border-radius:3px;background:color-mix(in srgb,var(--fg,currentColor) 14%,transparent);overflow:hidden}
+.pc-setup-bar>span{display:block;height:100%;border-radius:3px;background:var(--accent-fill);transition:width .4s ease}
+.pc-setup small{opacity:.75}
+@media (prefers-reduced-motion:reduce){.pc-setup-bar>span{transition:none}}
+.pc-install code{font-family:var(--mono);font-size:12px;background:var(--code-chip, color-mix(in srgb, currentColor 10%, transparent));padding:2px 6px;border-radius:var(--r-code,4px);user-select:all}
+.pc-hosts{margin:2px 0 0;font-size:11px;color:var(--vscode-descriptionForeground)}
+.pc-hosts.pc-blocked{color:var(--vscode-errorForeground,#f48771)}
+/* Careful mode: the whole text a hold would put on a page, exactly as it would go. */
+.pc-held-text{margin:6px 0 0;padding:6px 8px;max-height:9em;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 var(--vscode-editor-font-family,monospace);border-radius:6px;background:var(--vscode-textCodeBlock-background,rgba(127,127,127,.12))}
+/* The Pip's cursor (Pips API 53): where it last acted by position, over its browser or its screen. */
+.pc-cursor{position:absolute;z-index:3;left:0;top:0;width:22px;height:26px;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.55));transition:left .25s ease,top .25s ease}
+.pc-cursor[hidden]{display:none}
+.pc-cursor svg{display:block;margin:-2px 0 0 -2px}
+.pc-cursor-name{position:absolute;left:16px;top:20px;white-space:nowrap;font-size:11px;line-height:1;color:#fff;background:var(--accent);padding:3px 7px;border-radius:999px}
+.pc-cursor::before{content:'';position:absolute;left:-13px;top:-13px;width:26px;height:26px;border-radius:50%;border:2px solid color-mix(in srgb,var(--accent) 95%,transparent);opacity:0}
+.pc-cursor.pulse::before{animation:pc-click .7s ease-out}
+@keyframes pc-click{from{opacity:1;transform:scale(.35)}to{opacity:0;transform:scale(1.7)}}
+@media (prefers-reduced-motion:reduce){.pc-cursor{transition:none}.pc-cursor.pulse::before{animation:none}}
+/* Its apps (Pips API 54): the one line that offers to download what this computer lacks. */
+.pc-apps{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pc-apps span{flex:1 1 320px}
+.pc-apps .pc-quiet{background:transparent;color:inherit;border:1px solid var(--line,rgba(127,127,127,.4))}
+
+/* The panel's error line sits with the rest of the panel, not indented by .pc-error's own side margin. */
+.pc-files-panel .pc-error{margin:0}
+
+/* A desktop with no live screen: what the tab says and the desktop's window and dock are drawn inside these, which have
+   no box of their own (the notification drawer beside them keeps its place while they are redrawn). */
+.pc-flat{display:contents}
+
+/* ---- The notification drawer (0.52; src/pipComputerDrawer.js, pipComputerClient.js). What waits for you, as
+   notification cards over the picture of the computer's screen, at its top right, the way a desktop shows them. It
+   floats: the screen under it never moves or shrinks. Up to 360 px wide (the tab's width less 16 px when narrower), as
+   tall as its cards up to the screen's height less 48 px, then its list scrolls and fades out at the foot.
+   Folded (the stack): the newest card in front, up to two peeking behind it, each 10 px lower and 5% smaller, only the
+   front one readable. Pointed at, pressed or reached by the keyboard it fans out into the drawer (.pc-fan): a rounded
+   28 px panel on a frosted grey of the editor's own ground, a header (a bell, "Waiting for you", how many, Collapse)
+   and the cards in a list. Leaving it folds it back. A banner (.pc-drawer-banner) is one card alone, under the bell.
+   Every colour is the editor's own, through the shared tokens; the one purple is a waiting card's small live dot. */
+.pc-drawer{--pc-spring:cubic-bezier(0.2,0.9,0.25,1.12);--pc-card:var(--vscode-editorWidget-background,var(--vscode-editor-background));
+ position:absolute;z-index:5;top:8px;right:8px;width:min(360px,calc(100% - 16px));max-height:calc(100% - 48px);display:flex;flex-direction:column;padding:7px;
+ border:1px solid transparent;border-radius:28px;color:var(--text);font-size:var(--t-base);background:transparent;
+ transition:background-color .2s ease,border-color .2s ease,box-shadow .2s ease}
+.pc-drawer.pc-fan{border-color:var(--hair-strong);background:color-mix(in srgb,color-mix(in srgb,var(--text) 7%,var(--vscode-editor-background)) 82%,transparent);
+ -webkit-backdrop-filter:var(--glass-filter);backdrop-filter:var(--glass-filter);box-shadow:0 18px 40px -14px rgba(0,0,0,.5)}
+.pc-drawer button{font:inherit;color:var(--text);background:transparent;border:0;border-radius: var(--btn-r, 6px);padding:0;cursor:pointer}
+.pc-drawer button:focus-visible{outline:var(--btn-ring);outline-offset:2px}
+.pc-drawer-head{flex:none;display:flex;align-items:center;gap:8px;height:0;padding:0 6px 0 12px;overflow:hidden;opacity:0;visibility:hidden;white-space:nowrap;
+ transition:height .42s var(--pc-spring),opacity .2s ease,visibility 0s .2s}
+.pc-fan .pc-drawer-head{height:40px;opacity:1;visibility:visible;transition:height .42s var(--pc-spring),opacity .2s ease,visibility 0s}
+.pc-drawer-bell{flex:none;display:grid;transform-origin:50% 12%}
+.pc-drawer-head h2{flex:0 1 auto;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;font-size:var(--t-base);font-weight:var(--w-semi);letter-spacing:-.01em;color:var(--text-strong)}
+.pc-drawer-count{flex:none;min-width:20px;height:20px;padding:0 6px;border-radius:var(--r-full);background:var(--solid);color:var(--on-solid);font-size:var(--t-xs);font-weight:var(--w-semi);line-height:20px;text-align:center;font-variant-numeric:tabular-nums}
+.pc-drawer .pc-drawer-quiet{flex:none;margin-left:auto;padding:4px 10px;font-size:var(--t-sm);font-weight:var(--w-med);color:var(--muted-firm);transition:background-color var(--dur-hover) var(--ease-out),color var(--dur-hover) var(--ease-out)}
+.pc-drawer .pc-drawer-quiet:hover{background:var(--vscode-editor-background);color:var(--text)}
+/* The list. Its cards are laid out one under another always; folded, each is moved up behind the front one (--fold-y,
+   --n and the two heights are measured by layoutDrawer), so the same cards travel when it fans out. */
+.pc-drawer-list{position:relative;flex:none;display:flex;flex-direction:column;gap:8px;min-height:0;height:var(--fold-h,auto);clip-path:inset(0 -40px -60px -40px);transition:height .42s var(--pc-spring)}
+.pc-fan .pc-drawer-list{height:var(--fan-h,auto);padding-bottom:24px;overflow-y:auto;overscroll-behavior:contain;clip-path:none;
+ -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent)}
+.pc-drawer-banner .pc-drawer-list{height:auto;clip-path:none}
+/* A card: a tile for its kind, the site and its age, what it wants in bold, one muted line, and its answers as pills. */
+.pc-card{position:relative;flex:none;display:flex;gap:12px;padding:12px;border:1px solid var(--hair-strong);border-radius:16px;background:var(--pc-card);box-shadow:0 6px 18px -6px rgba(0,0,0,.34);
+ transform-origin:50% 100%;transition:transform .42s var(--pc-spring),opacity .2s ease,box-shadow .2s ease}
+.pc-fan .pc-card{box-shadow:0 1px 2px rgba(0,0,0,.14)}
+.pc-card>*{transition:opacity .2s ease}
+.pc-drawer:not(.pc-fan,.pc-drawer-banner) .pc-card:not(:first-child){transform:translateY(var(--fold-y,0px)) scale(calc(1 - var(--n,1)*.05));pointer-events:none}
+.pc-drawer:not(.pc-fan,.pc-drawer-banner) .pc-card:not(:first-child)>*{opacity:0}
+.pc-drawer:not(.pc-fan,.pc-drawer-banner) .pc-card-under{opacity:0}
+.pc-card-tile{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:color-mix(in srgb,var(--text) 11%,transparent);color:var(--text)}
+.pc-card-body{flex:1;min-width:0}
+.pc-card-top{display:flex;align-items:center;gap:6px;margin:0;padding-right:20px;font-size:var(--t-sm);color:var(--muted-firm);white-space:nowrap}
+.pc-card-source{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:var(--w-med)}
+.pc-card-age{flex:none;font-variant-numeric:tabular-nums}
+/* The title is the card's button: it opens the card's detail, and its hit area is the whole card. */
+.pc-drawer .pc-card-open{display:block;width:100%;margin-top:2px;border-radius:0;text-align:left;font-size:var(--t-base);font-weight:var(--w-semi);line-height:1.35;color:var(--text-strong);overflow-wrap:anywhere}
+.pc-card-open::after{content:"";position:absolute;inset:0;border-radius:16px}
+.pc-drawer .pc-card-open:focus-visible{outline:none}
+.pc-card-open:focus-visible::after{outline:var(--btn-ring);outline-offset:-2px}
+.pc-card-line{margin:2px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--t-sm);line-height:1.4;color:var(--muted-firm)}
+.pc-card-detail{display:grid;gap:4px;margin-top:2px;font-size:var(--t-sm);line-height:1.45;color:var(--muted-firm);overflow-wrap:anywhere}
+.pc-card-detail[hidden],.pc-card-line[hidden]{display:none}
+/* A payment's one quiet line over its answers (15 Nov): its Always allow pays only within the Pip's daily limit. */
+.pc-card-limit{margin:4px 0 0;font-size:var(--t-xs);line-height:1.4;color:var(--muted-firm)}
+.pc-card-detail .pc-sends{color:var(--text)}
+.pc-card-actions{position:relative;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+/* The answers: pills. The one that lets it through is solid, in the text's own colour; the others are outlined. */
+.pc-drawer .pc-pill{flex:none;max-width:100%;height:26px;padding:0 12px;border:1px solid var(--hair-strong);background:var(--pc-card);color:var(--text);font-size:var(--t-sm);font-weight:var(--w-med);line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+ transition:background-color var(--dur-hover) var(--ease-out),border-color var(--dur-hover) var(--ease-out)}
+.pc-drawer .pc-pill:hover{background:color-mix(in srgb,var(--text) 6%,var(--pc-card));border-color:var(--btn-line-hover)}
+.pc-drawer .pc-pill.solid{border-color:transparent;background:var(--solid);color:var(--on-solid)}
+.pc-drawer .pc-pill.solid:hover{background:var(--solid-hover)}
+/* Answered: the quiet word where the buttons were, for a moment; then the card leaves. It can be cleared, or swiped away. */
+.pc-card-done{display:inline-flex;align-items:center;gap:6px;height:26px;margin-top:10px;padding:0 10px 0 8px;border-radius:var(--r-full);background:var(--wash);font-size:var(--t-sm);font-weight:var(--w-med);color:var(--text)}
+.pc-card-done svg{width:14px;height:14px}
+.pc-card[data-state="answered"]{touch-action:pan-y;cursor:grab}
+.pc-drawer .pc-card-clear{position:absolute;z-index:2;top:8px;right:8px;display:grid;place-items:center;width:24px;height:24px;color:var(--muted-firm)}
+.pc-drawer .pc-card-clear:hover{background:var(--wash);color:var(--text)}
+.pc-card-clear svg{width:14px;height:14px}
+/* A card that still waits: one small live dot. */
+/* A code to type (the code card, Pips API 98): its field with Send and Not now, as on its card in the Pip's chat. The
+   field is the answers' own height and corner; where they don't fit one row it takes its own, the card's width. */
+.pc-code-form{flex-wrap:wrap}
+.pc-code-form .code-field{box-sizing:border-box;flex:1 1 96px;width:96px;min-width:0;max-width:150px;height:26px;margin:0;padding:0 8px;border:1px solid var(--vscode-input-border,var(--hair-strong));border-radius:var(--btn-r,6px);
+ background:var(--vscode-input-background,var(--pc-card));color:var(--vscode-input-foreground,var(--text));font:500 var(--t-sm)/1 var(--vscode-editor-font-family,ui-monospace,monospace);font-variant-numeric:tabular-nums;letter-spacing:.06em}
+.pc-code-form .code-field::placeholder{font-family:var(--vscode-font-family,system-ui);font-weight:400;letter-spacing:0;color:var(--muted-firm)}
+.pc-code-form .code-field:focus-visible{outline:var(--btn-ring);outline-offset:1px}
+.pc-code-form .code-field[readonly]{color:var(--muted-firm);cursor:progress}
+.pc-drawer .pc-pill:disabled{opacity:.55;cursor:default}
+.pc-card[data-kind="code"] .pc-card-line{white-space:normal;overflow:visible}
+.pc-card-error{position:relative;z-index:1;margin:6px 0 0;font-size:var(--t-sm);line-height:1.4;color:var(--err-text);overflow-wrap:anywhere}
+.pc-card-note{margin:8px 0 0;padding-right:8px;font-size:var(--t-sm);line-height:1.45;color:var(--text);overflow-wrap:anywhere}
+@media (forced-colors:active){.pc-code-form .code-field{border-color:CanvasText}}
+.pc-card-live{position:absolute;top:14px;right:14px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+@media (prefers-reduced-motion:reduce){.pc-drawer,.pc-drawer *{transition:none!important}}
+@media (forced-colors:active){.pc-drawer.pc-fan,.pc-card{border-color:CanvasText}.pc-drawer.pc-fan{background:Canvas}}
+
+/* ==== A card's own dialog (15 Nov): "Save login…" and "Review…" on a notification open here what they open in the Pip's
+   chat. DGC's raised dialog (media/shared/dialog.css) over a scrim over the screen; the shared button (28 px, the 6 px
+   corner), boxes of the same height and corner. Under 360 px its buttons take a row each. ==== */
+#pc-dialog-root{position:fixed;inset:0;z-index:60}
+.pc-scrim{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.pc-dialog{box-sizing:border-box;width:100%;max-width:480px;max-height:100%;overflow:auto;padding:20px;background:var(--vscode-editor-background);color:var(--vscode-foreground);font:var(--t-sm,13px)/1.5 var(--vscode-font-family,system-ui);text-align:left}
+.pc-dialog[data-kind="review"]{max-width:540px}
+.pc-dialog h2{margin:0 0 6px;font-size:15px;font-weight:600;line-height:1.35;overflow-wrap:break-word}
+.pc-dialog h2:focus{outline:none}
+.pc-dialog p{margin:6px 0;overflow-wrap:break-word}
+.pc-dialog .muted{color:var(--muted)}
+.pc-dialog label{display:grid;gap:5px;margin:12px 0 0}
+.pc-dialog input:not([type=checkbox]){box-sizing:border-box;width:100%;height:var(--btn-h,28px);padding:0 8px;border:1px solid var(--vscode-input-border,var(--hair-strong));border-radius:var(--btn-r,6px);background:var(--vscode-input-background);color:var(--vscode-input-foreground,var(--vscode-foreground));font:inherit}
+.pc-dialog input:not([type=checkbox]):focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:-1px}
+.pc-dialog input:disabled{opacity:.6}
+.pc-dialog label.login-all-row{display:flex;align-items:center;gap:8px;margin:14px 0 2px}
+.pc-dialog input[type=checkbox]{width:auto;margin:0;flex:none}
+.pc-dialog .login-help{font-size:12px;margin:4px 0}
+.pc-dialog .login-site{margin:6px 0 2px}
+.pc-dialog .error{color:var(--vscode-errorForeground)}
+.pc-dialog .actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:16px}
+.pc-dialog .actions .pc-dialog-first{margin-right:auto}
+.pc-dialog .actions .dgc-btn:disabled{opacity:.5;cursor:default}
+.pc-dialog-meta{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr);gap:6px 14px;margin:12px 0;font-size:12px}
+.pc-dialog-meta dt{color:var(--muted)}
+.pc-dialog-meta dd{margin:0;overflow-wrap:anywhere}
+.pc-dialog-notice{padding:8px 10px;border:1px solid var(--hair-strong);border-radius:var(--btn-r,6px)}
+/* A review has four answers: where they do not fit one row, two rows of two (Reject, Cancel / Always allow, Send once). */
+@media (max-width:520px){.pc-dialog[data-kind="review"] .actions .dgc-btn{flex:1 1 40%;width:auto}.pc-dialog[data-kind="review"] .actions .pc-dialog-first{margin-right:0}}
+@media (max-width:360px){.pc-scrim{padding:8px}.pc-dialog{padding:14px}.pc-dialog .actions .dgc-btn{width:100%}.pc-dialog .actions .pc-dialog-first{margin-right:0}}
+@media (forced-colors:active){.pc-dialog{background:Canvas}}

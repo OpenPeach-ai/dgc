@@ -1,0 +1,125 @@
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing immutable CLI source tag, for example v0.50.0"
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  source-python:
+    name: Source Python ${{ matrix.python }} · ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.10", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: python -m pip install -r requirements.lock
+      - run: python -m pip install --no-deps -e .
+      - run: python -m pip check
+      - run: python -m compileall -q dgc tests/run_tests.py
+      - run: python -m py_compile scripts/edit_micro.py scripts/gen_edit_corpus.py scripts/generate-sbom.py
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: matrix.os == 'macos-latest'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+      - name: Install the headless browser for macOS artifact isolation tests
+        if: matrix.os == 'macos-latest'
+        working-directory: editors/vscode
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/dgc-ms-playwright
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install chromium-headless-shell
+      - run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            export DGC_PYTHON="$(command -v python)"
+          fi
+          python tests/run_tests.py
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/dgc-ms-playwright
+
+  release:
+    needs: source-python
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+      - name: Verify public tag identity
+        shell: bash
+        env:
+          DGC_RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          git fetch --quiet origin main
+          version=$(sed -n 's/^__version__ = "\([^"]*\)"$/\1/p' dgc/__init__.py)
+          test "$DGC_RELEASE_TAG" = "v$version"
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "refs/tags/$DGC_RELEASE_TAG^{commit}")"
+          git merge-base --is-ancestor "refs/tags/$DGC_RELEASE_TAG^{commit}" origin/main
+      - run: python -m pip install -r sdk/scripts/requirements-release.txt
+      - run: python -m pip install -r requirements.lock
+      - run: python -m pip install --no-deps -e .
+      - name: Install Chromium for release preflight browser tests
+        working-directory: editors/vscode
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+      - run: bash scripts/preflight.sh
+        env:
+          DGC_REQUIRE_CHROMIUM: "1"
+      - run: python -m build
+      - run: bash scripts/build-release.sh
+      - run: python scripts/release_bundle.py dist/release --bind-git . --require-public
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/release/dgc.tar.gz
+            dist/release/dgc.cdx.json
+            dist/*.whl
+            dist/*.tar.gz
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          DGC_RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: >-
+          gh release create "${DGC_RELEASE_TAG}"
+          dist/release/dgc.tar.gz
+          dist/release/dgc.tar.gz.sha256
+          dist/release/version.json
+          dist/release/provenance.json
+          dist/release/dgc.cdx.json
+          dist/*.whl
+          dist/dgc-*.tar.gz
+          --verify-tag --generate-notes --title "DGC ${DGC_RELEASE_TAG}"
